@@ -33,6 +33,7 @@ complete worked example.
 | [`translatable: false`](#a-key-is-not-a-label-translatable-false) | keeps a key of a multilingual entity out of the `_LANG` table, so what a rule matches on cannot be translated out from under it |
 | [calculated fields](#calculated-fields-actions) | server+UI-evaluated expressions, date functions, Java call-outs |
 | [`view`](#view-calendar-range-slots) | an additional calendar / range page, or a slot-booking page |
+| [`slots.title`](#what-a-booked-slot-reads-as) | what a booked slot on the slot picker reads as - a field's value or a to-one's label; defaults to the one required to-one besides `resource` |
 | [`documentItemsLayout: chat`](#documentitemslayout-chat-conversation-threads) | render a document's items as a chat thread |
 | [`uses`](#uses-cross-model-references) | reuse entities owned by another intent model |
 | [`uses[].optional`](#an-optional-dependency-optional-true) | a dependency the application may not ship: where its model is absent, Generate leaves out the relations to it and what names them, and says so in `warnings` |
@@ -1489,6 +1490,31 @@ form, its document header and the record pane of its browse list or master - eac
 Nothing is authored for the link; declaring `scope:` is enough. The scope relation must belong to
 this model, since the pages carrying the button are generated from it; a cross-model scope still
 filters, but generates no button.
+
+### What a booked slot reads as
+
+The slot picker (Harmonia `x-h-slot-picker`) shows the bookings of the days in view as taken slots.
+`slots.title` names what such a slot reads as, the same shape as `calendar.title`: a field's value,
+or for a to-one relation the referenced record's dropdown label (a document number shows its draft
+marker, never a placeholder):
+
+```yaml
+- name: Appointment
+  view: slots
+  slots: { start: startsAt, open: "09:00", close: "17:00", title: customer }
+  fields:
+    - { name: id,       type: integer, primaryKey: true, generated: true }
+    - { name: startsAt, type: timestamp, required: true }
+  relations:
+    - { name: customer, kind: manyToOne, to: Customer, required: true }
+```
+
+A booked slot then reads "Ada Lovelace" instead of "Appointment #11"; clicking it still opens the
+booking. The page reads the referenced labels once from the target's generated controller, after the
+picker has painted. A booking with an empty title, or whose label could not be read, keeps the
+"Appointment #11" label. **Default:** without `title:`, the entity's one `required: true` to-one
+relation other than `slots.resource` is used; with none or several, name `title:` explicitly. A
+`title` that is neither a field nor a to-one relation is refused when the intent is parsed.
 
 ### A view adds a page
 
