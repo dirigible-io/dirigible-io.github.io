@@ -815,8 +815,9 @@ person saving it is told and confirms.
 
 - `severity: warn` softens an ungated row-level check (`compare`, `requiredWhen`, `forbidWhen`,
   `exactlyOne`, `agree`). A check with a `status` gate runs inside a workflow transition, where
-  nobody can answer a question, so the two are refused together; a `guard` has its own soft
-  outcomes (`task`, `reject`).
+  nobody can answer a question, so the two are refused together - except at the status a
+  create-from button writes, see [below](#checks-severity-warn-with-a-status-gate-asked-by-a-create-from-button);
+  a `guard` has its own soft outcomes (`task`, `reject`).
 - `duplicate` - another record already carries the same `fields` (own fields or to-one relations).
   A `string` or `text` field is compared **ignoring case and surrounding spaces**, so "ACME Ltd" is
   asked about when "Acme Ltd " exists: the rule is the same name typed again, which rarely matches
@@ -841,6 +842,51 @@ The caller repeats the same request with the codes in the `X-Confirm-Warnings` h
 (comma-separated); a confirmation covers only the codes it names, so a warning that appears only on
 the repeat is asked again. The generated forms turn the 428 into one confirm dialog and the repeat.
 A process step or a job writes on nobody's behalf and is never stopped by a warning.
+
+## checks: severity: warn with a status gate - asked by a create-from button
+
+A rule about the moment a [`generates`](#generates-create-from) action runs is not a rule about a
+save. "Generate Invoice" on a project month whose period has not ended is legitimate - the company
+decides when it invoices - but the person should be told first. A warning **gated on the status the
+action writes** (its `sourceStatus`) is asked on the click, before anything is created:
+
+```yaml
+entities:
+  - name: ProjectMonth
+    checks:
+      - { kind: compare, field: periodEnd, op: lt, value: CURRENT_DATE, status: INVOICED, severity: warn,
+          message: "This month has not ended yet - invoice it anyway?" }
+
+generates:
+  - name: generate-invoice
+    from: ProjectMonth
+    to: Invoice
+    forEntity: ProjectMonth
+    sourceStatus: INVOICED      # the gate of the warning above
+    map: { Month: id }
+```
+
+- The generated `<Action>Generate/run` endpoint evaluates those warnings on the source - under its
+  row lock, after the `fromStatus` and `when` guards - and answers `428 Precondition Required` with
+  the warnings until the request names their codes in `X-Confirm-Warnings`. An unconfirmed click
+  creates no document, does not flip the source and spends no document number.
+- The generated button shows the same confirm dialog a save shows, and repeats the click.
+- The kinds are `compare` (against a literal or another field of the same record), `requiredWhen`
+  and `forbidWhen`.
+- The gate must be the `sourceStatus` of a `generates` action of the same model, from this entity,
+  with a button. Any other gate stays a validation error.
+- It is asked on that click only: not when the record is saved, and not by a transition, a process
+  step or an event-driven `generates` writing the same status. A gated check that is not marked
+  `severity: warn` keeps refusing the move with 400.
+
+```
+POST .../gen/events/<model>/GenerateInvoiceGenerate/run   {"id": 7}
+-> 428 { "errorType": "ConfirmationRequired",
+         "warnings": [ { "code": "ProjectMonth.compare.0", "message": "This month has not ended yet - invoice it anyway?" } ] }
+
+POST .../GenerateInvoiceGenerate/run   {"id": 7}     X-Confirm-Warnings: ProjectMonth.compare.0
+-> 200 (the invoice)
+```
 
 ## checks: kind: guard - precondition over an aggregate
 
