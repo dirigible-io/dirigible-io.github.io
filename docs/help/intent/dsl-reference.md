@@ -3258,6 +3258,26 @@ at the original figure. An amount corrected below what the payment already cover
 back, newest allocation first, and the `paid` roll-up follows it down. Because every delivery
 recomputes rather than appends, a re-delivered or replayed event changes nothing.
 
+**An invoice re-filed under another customer is re-settled.** The `match` columns pair a payment with
+an invoice on both sides. A payment moved to another customer already gives its allocation back and
+spreads again (`<Name>OnPaymentRekeyed`, for a payment of the same module). An invoice moved to
+another customer - or to another value of any `match` column - is handled by `<Name>OnInvoiceRekeyed`,
+bound to the invoice's re-key event: it gives back every allocation whose payment no longer matches
+the invoice, newest first through the junction repository, so both `paid` and the payment's allocated
+roll-up follow; then it runs the same pull as the on-invoice delegate, so the new customer's money on
+account settles the invoice - oldest payment first, up to the open amount, only in a payable status.
+An allocation from a payment that still matches is kept, and an edit that moves no `match` column
+changes nothing. The handler is generated for every settlement, including one whose payment lives in
+another module.
+
+::: tip Not covered
+The status is read when the handler runs. An invoice that the `paid` roll-up holds in a PAID status
+outside `payableStatuses` is released, but not settled again in the same run - the new customer's
+next payment settles it. The released money stays on the former customer's account and is not spread
+onto that customer's other open invoices. An edit that lowers the `total` below what is already
+allocated keeps the larger allocation.
+:::
+
 **Deleting the payment takes its allocation with it.** A further handler is bound to the payment's
 delete event and removes every junction row of that payment through the junction repository, so the
 `paid` roll-up recomputes and the invoice relinquishes PAID / PARTIAL exactly as it does when an
