@@ -1583,7 +1583,8 @@ shortens it. Rejected at Generate: an empty list, an entry without `when` or `da
 
 To mail the link, put `{shareUrl}` in a notify `body:` / `html:`: the send creates a new link under
 the same rules, recorded as created by the system, and is not sent when no link can be made (bind
-it to a step after the snapshot delegate). Refused on an entity without `share:`, in a `subject:`,
+it to a step after the snapshot delegate); a send that fails revokes the link it created, so retries
+during a mail outage leave no live link nobody received. Refused on an entity without `share:`, in a `subject:`,
 in a `forEach` and on a cross-model schedule source.
 
 The record page's Share links section, the public route, the generated endpoints, mailing a link
