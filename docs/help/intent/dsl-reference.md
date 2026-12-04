@@ -2224,7 +2224,8 @@ Pass-through items are billed by a create-from: the billable expense lines of a 
 timesheet days, the materials a job consumed. Each row must reach the customer's invoice exactly once,
 but the mirror form never wrote the rows it read - a second click billed them again, and a
 `billed eq false` rule had nobody to flip the flag. `backLink:` names a to-one of the items `from:`
-entity to the target, and every row that becomes a line is marked with the invoice it went to:
+entity to the target, and every row that becomes a line is marked with the invoice it went to. The
+items `map:` also copies the row's key onto the line, so each line says which row it carries:
 
 ```yaml
 generates:
@@ -2239,7 +2240,8 @@ generates:
         - { field: billable, op: eq, value: true }
       backLink: BilledInvoice      # ExpenseClaimItem: { name: BilledInvoice, kind: manyToOne, to: Invoice,
                                    #                     whenTargetDeleted: nullify }
-      map: { name: description, amount: amount }
+      map: { name: description, amount: amount, ExpenseClaimItem: id }   # InvoiceItem: { name: ExpenseClaimItem,
+                                   #   kind: manyToOne, to: ExpenseClaimItem } - the row this line carries
 ```
 
 - The generated create-from sets `BilledInvoice` on each consumed row right after its line is saved,
@@ -2253,9 +2255,20 @@ generates:
 - Deleting the generated invoice does to the marks what the relation's `whenTargetDeleted` says:
   `nullify` frees the rows for the next run, the default `restrict` refuses the delete while a row is
   marked. A **voided** invoice keeps its marks.
+- **A row stays billed only while a line carries it**
+  ([#8977](https://github.com/eclipse-dirigible/dirigible/issues/8977)). Deleting ONE line of the
+  invoice does the same to the one row it carries, in the line's delete transaction: `nullify` frees
+  that expense for the next run (the rest of the invoice stays billed), the default `restrict` answers
+  **409** ("This Invoice Item is referenced by 1 Expense Claim Item ...") while the row is marked. A
+  `cascade` or `keep` mark is left to the invoice's delete. Generated artifact:
+  `gen/events/<module>/<ClassName>GenerateLineRelease.java`, a delete rule the line's repository asks.
 - The relation must be a non-composition `manyToOne` / `oneToOne` of the items `from:` entity to the
   create-from's `to:` (with `model:` equal to its `uses:` for a target in another model) - anything
-  else is rejected at parse, and so is `backLink:` on `items: fromReport:`.
+  else is rejected at parse, and so is `backLink:` on `items: fromReport:`. The items `map:` must copy
+  the row's key onto the line (`ExpenseClaimItem: id`) - an intent without it is rejected at parse
+  since 16.0.
+- The mark is an ordinary field of the row: a user who may edit the expense may also clear it. Keep
+  it off the expense's form, or restrict who edits billed rows, until the mark is held against edits.
 
 ### Lines from a report - `items: fromReport:` and `undo:`
 
@@ -2505,6 +2518,12 @@ other end.
 - It writes **only the status**, through the targeted single-column primitive, with the `-transitioned`
   notice riding that write - so the flip and its announcement commit together and the create-from's own
   listener cannot miss the moment that frees it. The retired document is left exactly as it is.
+- **Deleting the target returns the source too**
+  ([#8977](https://github.com/eclipse-dirigible/dirigible/issues/8977)). A deleted draft is the document
+  that never existed, so the proforma goes back to APPROVED under the same two conditions, in the
+  delete's own transaction - a delete that is refused leaves it INVOICED. Without
+  `sourceStatusOnRetire:` neither a void nor a delete moves the source back: declare it on every
+  create-from whose target may be voided or deleted.
 - **Whether the replacement is immediate is the trigger's decision, not the reopen's.** Return the source
   to the status the trigger qualifies on and the reissue happens at once. Return it to an earlier status
   (a `DRAFT` for correction) and nothing fires until a person moves it forward - which is how a reissue
@@ -2518,7 +2537,7 @@ graph must declare the edge from `sourceStatus` back - that is exactly where the
 retirement arrives, so a missing edge would fail the flip at runtime.
 
 Generated artifact: `gen/events/<module>/<ClassName>GenerateReopen.java`, a `MessageHandler` on the
-**target's** `-transitioned` topic. An intent that declares no `sourceStatusOnRetire:` regenerates
+**target's** `-transitioned` topic, and the delete rule the target's repository asks before a delete. An intent that declares no `sourceStatusOnRetire:` regenerates
 byte-identical output.
 
 **A target another model owns** ([#7954](https://github.com/eclipse-dirigible/dirigible/issues/7954)).
@@ -2557,6 +2576,8 @@ generates:
   nothing and leaves the milestone INVOICED.
 - An event-driven create-from over a cross-model target steps over a retired one by the same
   classification, so the re-fired trigger mints the replacement.
+- Deleting the invoice in the sales-invoices module returns the milestone as well, in the same
+  transaction as the delete: the invoice's repository asks the delete rules of every deployed module.
 
 #### Cardinality - `mode: once|append`
 
