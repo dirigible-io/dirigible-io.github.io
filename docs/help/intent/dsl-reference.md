@@ -2620,8 +2620,11 @@ Each `prompt` entry names a **field or to-one relation of the target**, so the d
 typed from the target's own definitions and the target's `dependsOn:` declarations apply unchanged
 (the payment list narrows to the invoice's customer, `amount` defaults to the picked payment's
 amount). `required: true` is enforced in the dialog and again by the generated controller (HTTP 400
-before anything is written). A property may not be both prompted and mapped/defaulted - exactly one
-writer. The create still goes through the target's repository, so the ordinary `-created` event,
+before anything is written). An answer that is not of its field's type - `"abc"`, `true`, an object
+or a list for an amount, a fraction for a to-one's key - is an HTTP 400 naming the input too, with
+the sentence the entity's own controller answers a mistyped value with
+(`application-core:refusals.request.invalidValue`, `...wholeNumber`), never a server error. A
+property may not be both prompted and mapped/defaulted - exactly one writer. The create still goes through the target's repository, so the ordinary `-created` event,
 roll-ups and status flips fire unchanged.
 
 An entry may declare `default: <source property>`: the input starts from that value of the record
@@ -2843,6 +2846,13 @@ transitions:
   but the endpoint is what holds it for every caller: the generated controller reads the answers from
   `values` in the posted body, `{ "id": 42, "values": { "VoidReason": "Wrong customer" } }`.
 - An optional answer left out keeps the stored value.
+- An answer is held to its field's rules, as an edit of the record is: one that is not of the field's
+  type (a due date that is no date, a key that is no whole number), longer than its `length`, off its
+  `pattern`, or a to-one naming a record that does not exist is **HTTP 400** naming the field, and the
+  record does not move. The record's ungated `checks` hold for the record carrying the answers, and
+  only the references the answers change are asked - so a voided invoice can never be left pointing
+  at an invoice that is not there. The to-one refusal is `checks.fieldReferenceMissing`
+  (`<label> <id> does not exist`), the same one every create and update answers.
 - With `stamp: number`, the answers are written in the same write as the number, and the checks the
   move asks before the draw read them.
 - Refused at parse: a property the entity does not have, the status relation, the key, a `number:` or
