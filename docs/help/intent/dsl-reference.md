@@ -881,6 +881,16 @@ updated), not read from the materialised aggregate target, so the decision canno
 handler. Guard and aggregate are therefore two independent computations of the same total, and the
 guard is the authoritative one.
 
+A blocking guard also holds for the record that **leaves** its key-tuple - its delete (from any of
+the generated REST controllers, a composition cascade, a `whenTargetDeleted: cascade`, or a generated
+handler deleting through the repository) and an update that moves it to another key. The removal is
+refused with the guard's `message` when the record's own value is positive and the rows left in the
+tuple fall below `minimum`: a stock receipt cannot be deleted, or re-pointed to another item, after
+the stock it brought was issued. Taking out a zero or negative value (an issue) raises the total and
+is never refused, and a record deleted together with the target of one of its grouping keys is not
+checked - the whole tuple goes with it. `outcome: task` and `outcome: reject` never fail a write and
+are not applied to a removal (dirigible #8965).
+
 `outcome: task` stamps a flag; it does not create or route to a task. A process `decision` step
 reads the marker and routes the record. `outcome: reject` requires an `EntityStatus` relation. A
 companion attribute belonging to another outcome is a generation error, not ignored.
@@ -2992,6 +3002,17 @@ the roll-up itself set is ever relinquished; there is no `statusWhenEmpty`.
 Every `op` - `count`, `sum` and `latest` alike - recomputes on the child's create, **update** and
 delete. The update pass matters for a plain count too: a child changes parents by an ordinary edit of
 its parent relation, so without it the parent that received the child would never count it.
+
+**The capacity check also holds for the child that leaves its parent** - its delete (any generated
+REST controller, a composition cascade, a `whenTargetDeleted: cascade`, a generated handler) and an
+update that moves it to another parent. A cash desk funding its payments through a receipt (a
+negative outflow) cannot have that receipt deleted, or moved to another desk, once the payments it
+funded would exceed the opening cash: the delete or the move answers the same 400 the update that
+lowers the receipt gets (`{sum}` the total with the row, `{requested}` what taking it out adds).
+Only a negative amount taken out is checked; taking out a payment lowers the sum and always goes
+through, and a child deleted together with its parent is never refused. The parent the row leaves is
+locked from the check to the commit, as the one a row enters is. A capacity gated by `guardAt:` is
+checked only when a child enters its status, not on a removal (dirigible #8965).
 
 ### A roll-up over a file child
 
