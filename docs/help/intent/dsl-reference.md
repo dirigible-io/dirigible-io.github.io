@@ -1911,6 +1911,18 @@ the same process set is visible - and when it resolves to nobody (a null hop, a 
 blank identity) the task is created unassigned and the fallback group can still claim it. That is
 what stops an unresolvable path from minting a task nobody can see.
 
+**Nobody approves their own work.** A user task whose form offers `approve` cannot be claimed or
+completed by whoever completed another user task of the same process instance. `separateFrom:`
+names the steps instead (`separateFrom: submit`, or a list), `separateFrom: []` turns it off, and
+`separateFrom: personal` keeps the record's owner off the task - for a leave request or an expense
+claim that is submitted by being created. The refused user has the task's role, so Dirigible answers
+a **409** (a refused move, not a missing role) with a sentence from the platform catalog that names
+what they tried and the record, in their language: "You cannot take this task: it is about your own
+leave request." on a claim, "You cannot reject your own leave request." on a completion with
+`reject`. The record's label comes from the model's catalog and the action's from the task form's
+button, so the sentence reads in Bulgarian once the module has its Bulgarian catalog. The Inbox, the
+task button on the record's page and the task form show it.
+
 A setter can also write **one hop away**: the path of a `setField`, `clearField` or
 `setRelationField` may be `<relation>.<member>`, through a to-one relation of the trigger entity. A
 flow started by one record can then move the record it belongs to - an approval request moving its
