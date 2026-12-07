@@ -44,6 +44,7 @@ complete worked example.
 | [`generates.event`](#event-driven-creation-event) | mint the document on a source event - a status write, a create, or a process step |
 | [`generates.event.mode`](#cardinality-mode-once-append) | one target per source (`once`, default) or one per delivered event (`append`) |
 | [`generates.prompt`](#prompted-input-prompt) | collect a couple of values in a dialog before the create |
+| [`generates.description` / `submit` / `prompt.help`](#saying-what-the-action-does-description-submit-help) | say what the create-from does in its dialog, caption the run button, explain an input - all translated |
 | [`generates.link`](#recorded-from-the-document-it-settles-link) | write the source's link row (an allocation) to the new target in the same transaction |
 | [`reversals`](#reversals-reverse-a-booked-document-red-storno) | a manual Reverse on a posted document - its negated twin, linked both ways |
 | [`transitions`](#transitions-guarded-status-flips) | guarded on-demand status flips (void / cancel / reopen) |
@@ -2664,6 +2665,52 @@ prompted yet.
 
 `prompt:` cannot be combined with [`event:`](#event-driven-creation-event) - an event-driven
 create-from runs with nobody there to answer the form.
+
+### Saying what the action does - `description:`, `submit:`, `help:`
+
+A create-from's dialog shows the action's label and, with a `prompt:`, its inputs. That does not tell
+the person pressing the button what happens next: what is created, and whether anything is sent.
+Declare it:
+
+```yaml
+generates:
+  - name: record-callback
+    from: Ticket
+    to: Callback
+    label: Record Callback
+    description: "Records that {Customer} was called back about ticket {number}. No e-mail is sent."
+    submit: Record                         # the run button; default "Run"
+    map: { Ticket: id }
+    prompt:
+      - { field: outcome, required: true, help: "What the customer said, in a sentence." }
+```
+
+- `description:` is one paragraph under the dialog's title: in the prompt, and in the plain
+  confirmation of a create-from without a `prompt:`. It may name properties of the record the button
+  is on as `{property}`: a field, a to-one relation (shown by its display text), the `Name` a `label:`
+  generates, or a collection path the entity's `list:` shows. A property the record does not carry
+  renders empty.
+- `submit:` is the caption of the dialog's run button, in the prompt and the confirmation.
+- `help:` on a `prompt` entry is one line under that input's control. It takes no placeholders.
+
+The three texts are translated like the action's label. They seed the generated
+`i18n/en-US/<model>.model.json` catalog under `actionTexts.<name>` (`description`, `submit`,
+`help.<Property>`), beside the label under `actions.<name>`, so a translator's
+`i18n/<locale>/<model>.model.json` translates the dialog. A placeholder stays `{property}` in the
+translation and may move within the sentence:
+
+```json
+{ "support-model": { "actionTexts": { "record-callback": {
+    "description": "Записва, че на {Customer} е върнато обаждане по заявка {number}. Не се изпраща имейл.",
+    "submit": "Запиши",
+    "help": { "Outcome": "Какво каза клиентът, с едно изречение." } } } } }
+```
+
+The parser refuses an unknown `{property}`, any placeholder on `scope: page` (there is no record) or
+on a create-from whose source another model owns (`fromUses:`), and any of the three keys together with
+`button: false`: they are the texts of the button's dialog. A text without placeholders is fine on a
+page-scoped or cross-model create-from. A [transition's `prompt:`](#asking-for-input-prompt) entry
+takes no `help:`. A model without the keys generates exactly what it did.
 
 ### Recorded from the document it settles - `link:`
 
