@@ -1865,6 +1865,55 @@ Scope today: the power surfaces (the personal / partner surfaces render no regis
 filtered set without paging - like the detail panels - and `sensitive:` columns marked exactly as
 the source's own lists mark them.
 
+## banners - the record page says what needs attention
+
+`visibleWhen` hides what a state makes irrelevant. A banner says what a state makes urgent: a line
+at the top of the record page, with the action that resolves it.
+
+```yaml
+- name: Order
+  related:
+    - { entity: Shipment }
+  banners:
+    - text: "The last shipment failed: {failure}"
+      variant: negative
+      related: { entity: Shipment, row: latest, when: "status == FAILED" }
+      action: RetryShipment
+    - text: "This order is on hold."
+      variant: warning
+      when: "status == ON_HOLD"
+```
+
+A banner holds when its condition does: `when` over the record, `related:` over one of the entity's
+own `related:` registers - its newest row (`row: latest`, the highest key) or any of its rows
+(`row: any`) - or both, when both hold. The `{field}` placeholders of its text are read from the
+row the condition tested: the record, or the related row (a date prints in the instance format).
+Its `action` - an action, transition or `generates:` entry of that row's entity - is an outline
+button on the banner while that row's status guard and the user's roles offer it.
+
+| Key | Meaning |
+| --- | --- |
+| `text` | the message, translatable; `{field}` placeholders name the subject row's own fields |
+| `variant` | `information` (default), `warning` or `negative` |
+| `when` | a condition over the record, in the `visibleWhen` grammar |
+| `related` | `{ entity, via, row, when }` - a condition over a row of one of the entity's registers |
+| `action` | an action, transition or `generates:` entry of the subject's entity, offered on the banner |
+
+Where they show: on a form page, in preview, between the task strip and the form. On the page of a
+`function: Document` entity, on the saved document in preview **and while it is edited** - a
+document is worked on its edit page, where its actions and its task are offered. There the
+conditions read the document as the server last answered it, not the unsaved edits, and are read
+again after a save, a line change and an action. A document that is not saved yet shows none.
+
+Rules: an entry needs `text` and `when`, `related`, or both; the register must be one of the
+entity's own, never a cross-model one, with `via` when several match; `related.when` is required
+and reads the source's fields; a placeholder must be a field of the subject row, not a relation;
+the action's `forEntity` must be the subject's entity. Each of these is refused at parse. The text
+is seeded into the model's catalog under `banners.<Entity><n>`. A banner is UI-only, like
+`visibleWhen`: it decides what the page says, never what the server allows.
+
+Scope today: the power surfaces. The personal / partner pages render no banners.
+
 ## processes - workflows
 
 ```yaml
