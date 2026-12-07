@@ -2083,6 +2083,61 @@ The generator refuses `items` unless `entity` is a `manyToOne` `composition: tru
 the trigger entity of every process using it. A process started before the application was
 regenerated has no `__<Child>RowsUrl` and shows no table.
 
+### actions - when a task action is offered, what it is called
+
+An entry of a form's `actions` is the action's name, or an object that says more about its button
+([eclipse-dirigible/dirigible#9196](https://github.com/eclipse-dirigible/dirigible/issues/9196)).
+The two forms mix in one list, and `name` is what the process branches on either way:
+
+```yaml
+forms:
+  - name: SendSalesInvoice
+    forEntity: SalesInvoice
+    fields: [number, Customer, Customer.email, SentMethod]
+    editable: [SentMethod]
+    actions:
+      - { name: send, label: Send by e-mail, when: "SentMethod == EMAIL", primary: true }
+      - { name: markAsSent, label: Mark as sent, help: "The invoice was handed over another way; no e-mail goes out." }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | the action the task is completed with (required) |
+| `label` | the button's caption; default: the name humanized (`markAsSent` - Mark As Sent) |
+| `help` | one line shown above the buttons, under the action's caption, saying what it does |
+| `when` | the condition over the form's record under which the button and its help line show |
+| `primary` | `true`: the filled primary button; the form's other completing actions become outlined. `false`: this action is outlined |
+
+`when` is a string, or a list that is ANDed, in the [`forbidWhen`](#checks-declarative-validations)
+grammar over `forEntity`: a field or a to-one relation compared with `==` / `!=` (a to-one by a
+seeded name or an id), `== null` / `!= null` for "is it set", or a one-hop `relation.field` that the
+form lists in its `fields`. The form evaluates it against its own model and again on every change,
+so picking another method in an `editable` picker changes the buttons at once, without reopening
+the task.
+
+::: warning The condition is what the form shows, not what the task accepts
+Every declared action stays one of the task's actions: the Inbox refuses a completion whose action
+the form does not declare, but takes one the form currently hides. Route each action for every
+value of the field in the `decision` after the task, and put a rule that must hold in
+[`checks`](#checks-declarative-validations).
+:::
+
+`label` and `help` are seeded into the form's catalog by Generate - `i18n/en-US/<Form>.form.json`,
+keys `t.<caption without spaces>` and `t.<caption without spaces>_help` - so another language is
+authored in `i18n/<locale>/<Form>.form.json` like every other form text:
+
+```json
+{ "SendSalesInvoice-form": { "t": {
+    "Sendbye-mail": "Изпрати по имейл",
+    "Markassent": "Отбележи като изпратена",
+    "Markassent_help": "Фактурата е предадена по друг начин; не се изпраща имейл."
+} } }
+```
+
+The generator refuses a key the object form does not take, a `when` term that is not a field or
+to-one relation of `forEntity` (or a hop the form does not list), a `when` on `close` or on a form
+without `forEntity`, and an action written twice. A form of bare names generates exactly as before.
+
 ## actions - custom buttons
 
 ```yaml
