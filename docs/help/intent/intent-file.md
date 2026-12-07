@@ -192,6 +192,30 @@ You then add `custom/sales_invoices/SalesInvoiceNumberAction.java`. Alternativel
 
 The action class **must declare a named package** (e.g. `package custom.sales_invoices;`). A class in the default package cannot be imported or referenced from the generated repository, so the call-out will not resolve. See [Java compilation gotchas](/help/develop/languages/java#compilation-and-publishing-gotchas).
 
+**Checks and an action-derived field.** The entity's [checks](/help/intent/dsl-reference) are evaluated before the write, against the record as it will be stored - with the actions applied. So a check over a derived field holds for a request that leaves the field out, and an action may run more than once per write, also for a write that is then refused: it computes a value and changes nothing else.
+
+A value the request **does** send for such a field is judged too. Where the action derives the field whatever the caller sent - the customer read off the project, a rate read off the tax rate - the checks that refuse run a second time with the request's own value in place, so a wrong value is answered with the check's 400 and its message, not replaced by the derived one and answered 200:
+
+```yaml
+relations:
+  - { name: Project,  kind: manyToOne, to: Project, required: true }
+  - { name: Customer, kind: manyToOne, to: Customer,
+      calculatedActionOnCreate: CustomerFromProject, calculatedActionOnUpdate: CustomerFromProject }
+checks:
+  - { kind: agree, relations: [Project, Customer], onProperty: Customer,
+      message: "The customer must be the customer of the project" }
+```
+
+| Request | Answer |
+| --- | --- |
+| create with project A, no customer | stored with A's customer |
+| create with project A and A's customer | stored |
+| create with project A and B's customer | 400, the check's message |
+| update that moves to project B and still carries the stored customer | stored with B's customer |
+| update that changes the customer to one that is not the project's | 400, the check's message |
+
+On an update a value counts as the request's own only when it differs from both the derived value and the stored one (a form sends the whole record back); numbers are compared by amount, and a `readOnly` field is never the request's to send. A value no check refuses is still replaced by the derived one - declare the check where a refusal is wanted. A `severity: warn` check reads the record as it will be stored, once.
+
 ### relations
 
 ```yaml
