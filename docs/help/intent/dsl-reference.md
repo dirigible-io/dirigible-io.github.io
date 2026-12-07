@@ -111,6 +111,7 @@ entities:
 - { name: Number, type: string, number: { series: Sales Invoice, per: Company, stampOn: create } }  # document number
 - { name: total, type: decimal, precision: 18, scale: 2, readOnly: true }
 - { name: hours, type: decimal, required: true, defaultValue: 8 }        # default value (see below)
+- { name: due,   type: date, follows: "addDays(date, Customer.dueDays)" }  # follows until the user sets it (see below)
 - { name: period, type: month }                                        # YYYY-MM month picker
 - { name: sprint, type: week }                                         # YYYY-Www ISO-week picker
 - { name: number, type: string, function: DocumentTitle }              # the document title/number
@@ -1380,6 +1381,47 @@ out.
 
 For document numbers use the first-class [`number`](#number-document-numbering) attribute below, not
 a calculated action - the platform owns a gap-free sequence for you.
+
+## follows - a date that follows another date plus days
+
+A due date is the document date plus the customer's payment days, unless this document was agreed
+on other terms. A calculated field cannot say that: `calculatedActionOnCreate` fills the date once
+and never follows a later change of the document date, `calculatedOnUpdate` follows and makes the
+field read-only, and `dependsOn` copies a value - it does not add days to a date. `follows:` on a
+`date` field does:
+
+```yaml
+- name: Customer
+  fields:
+    - { name: dueDays, type: integer }
+- name: SalesInvoice
+  fields:
+    - { name: date, type: date, defaultValue: now }
+    - { name: due,  type: date, follows: "addDays(date, Customer.dueDays)" }
+  relations:
+    - { name: Customer, kind: manyToOne, to: Customer }
+```
+
+The first operand is a date field of the same entity; the second is the days - an integer field of
+the entity (`addDays(sentOn, graceDays)`) or `<to-one relation>.<integer field>`. Names are written
+as declared.
+
+- **In the form** (the entity form and the document header) the due date appears as soon as the
+  date and the customer are known and moves when either changes, before save. A due date the user
+  types stays where it is; emptying the field makes it follow again on the next change. Opening a
+  stored draft, a due date equal to the computed one still follows and any other is the user's own.
+- **On the server** the generated repository fills the field only when it arrives empty: a REST
+  create (or a `generates:` create-from) without `Due` stores `Date + DueDays`, one with `Due` keeps
+  it. An update that leaves the field out keeps the stored date and computes one only for a row
+  that holds none.
+- **A missing input** - no date, no customer, a customer without days - leaves the field as it is.
+
+`follows:` is refused at parse time on a field that is not a `date`, with an expression other than
+`addDays(<date field>, <days>)`, with operands that are not a date field of the entity and an
+integer field (own, or one to-one relation away), and on a field the user cannot set: the primary
+key, a generated field, or beside `readOnly`, `aggregate`, a `calculated*` key, `dependsOn`,
+`defaultValue`, `stampOn` or `fixedAfterCreate`. The personal and partner forms and a document's
+line dialog do not preview the date; the server fills it on their save.
 
 ## number - document numbering
 
