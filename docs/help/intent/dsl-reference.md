@@ -825,6 +825,8 @@ person saving it is told and confirms.
   exactly. `{match}` in the message is replaced with the existing record's label (its `name`, else
   its id), so the warning says which record it collides with. Always a warning; the hard version is
   `unique:`.
+  `except: ['999999999999999']` on a `duplicate` over ONE `string` / `text` field lists the values
+  that repeat nothing - see [below](#checks-duplicate-except-a-shared-placeholder-repeats-nothing).
 - `itemsCompare` - on the document: every item's `field` compared with `op` to the `value` literal.
   `{count}` in the message is the number of lines that break it. Always a warning; the hard version
   is a `compare` on the items entity.
@@ -842,6 +844,33 @@ The caller repeats the same request with the codes in the `X-Confirm-Warnings` h
 (comma-separated); a confirmation covers only the codes it names, so a warning that appears only on
 the repeat is asked again. The generated forms turn the 428 into one confirm dialog and the repeat.
 A process step or a job writes on nobody's behalf and is never stopped by a warning.
+
+## checks: duplicate except - a shared placeholder repeats nothing
+
+A VAT number is free text, and the customers who have none are all entered with the same stand-in,
+because the VAT journal needs a number on every row. "A customer with this VAT number already
+exists" must be asked for a real number and never for the placeholder. `except:` on a `duplicate`
+lists the values that repeat nothing:
+
+```yaml
+- name: Customer
+  checks:
+    - { kind: duplicate, fields: [vatNumber], except: ['999999999999999'],
+        message: "A customer with this VAT number already exists: {match}" }
+```
+
+- A record whose value is one of `except` is treated as a record whose value is unset: it is saved
+  without a question however many records share the value, and a `duplicate` with a `status:` gate
+  never refuses it. Every other value is compared as before - a second `BG123456789` is answered
+  `428`.
+- A value is recognised the way the check compares values: ignoring case and surrounding spaces,
+  so the placeholder typed with a trailing space is still the placeholder.
+- `except:` is taken by a `duplicate` over exactly one field, a `string` or a `text`. Each entry is
+  QUOTED text: a bare `999999999999999` is a YAML number, no longer the text a person types, and is
+  refused at validation - as are an empty list and a blank entry.
+- `except:` on any other check kind is refused, and so is `when:` on a `duplicate` (it used to be
+  accepted and ignored): a `when:` condition compares a value exactly, while a `duplicate` folds
+  case and spaces. List the values in `except:` instead.
 
 ## checks: kind: guard - precondition over an aggregate
 
