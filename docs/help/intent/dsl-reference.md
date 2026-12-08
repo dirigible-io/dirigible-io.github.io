@@ -2960,6 +2960,35 @@ is always rewritable). Past that - the entry is posted, approved, closed - the d
 naming both documents and the entry is left alone: unwinding a document somebody has acted on is a
 correcting entry's job, not a silent overwrite.
 
+**A source that derives no item is not posted.** When every `items:` row carries a `when:` and none
+holds - a depreciation whose amount is 0.00, an invoice with nothing taxable - the posting creates
+no document at all: no empty draft, no number drawn from the target's series, no History entry and
+no task in anybody's inbox. The decision is made before the header is saved, never by saving and
+deleting it. Guard the rows to get this; the event's own `when` is one equality term and cannot say
+"and the amount is not zero".
+
+```yaml
+postings:
+  - name: depreciationPosting
+    event: { onCreate: Depreciation }
+    creates: JournalEntry
+    backReference: Depreciation
+    items:
+      - { Account: ExpenseAccount,     debit: "Amount",  when: "Amount != 0" }
+      - { Account: AccumulatedAccount, credit: "Amount", when: "Amount != 0" }
+```
+
+Such a source is posted as soon as it has something to post: an `onCreate` posting also listens to
+its source's edits, and an edit of a source with no live entry drafts one from what the source says
+now. The create handler and the edit handler take turns on the source's row, so a create and an edit
+committed together still produce one entry. The same edit posts a source the create left unposted
+for another reason once that reason is gone - the event's `when` holds now, the rule row exists.
+
+An entry that already exists is treated as any amended post: while it is still in its `init:`
+status, a source edited down to no item empties the entry's lines and keeps its header (the number
+is spent - reject the entry, or edit the source again and the lines come back); once somebody has
+acted on it the divergence is logged.
+
 A second posting can **reverse** the first (red storno) when the source document is voided - pair it
 with the [`transitions`](#transitions-guarded-status-flips) void that flips the source into its void
 status. The reversal inherits `creates` / `backReference` / `rule` / `map` / `items` from the sibling
