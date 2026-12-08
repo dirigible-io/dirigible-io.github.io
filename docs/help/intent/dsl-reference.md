@@ -3415,6 +3415,53 @@ not a Java keyword and not one the platform already uses (`language`, `filter`, 
 A [balance report](#reports-read-only-aggregations) declares its own `fromDate`/`toDate` window; it
 may add further parameters, but not redeclare those two.
 
+### aging - open documents by days past due
+
+An aged receivables or payables report puts the age of each open document in **columns**, per
+counterparty, as of a date the reader chooses:
+
+```yaml
+reports:
+  - name: AgedReceivables
+    source: SalesInvoice
+    dimensions: [Customer.name]
+    aging:
+      due: due                  # date / timestamp field: when the document falls due
+      date: issuedOn            # optional: leaves out documents dated after the as-of date
+      amount: "total - paid"    # a numeric field, or numeric fields joined by + / -
+      buckets: [30, 60, 90]     # ascending day thresholds; a leading 0 is accepted and ignored
+      # asOf: reportDate        # the as-of parameter's name, default asOf
+```
+
+After the dimensions and any measures the report has one column per bucket and the `Open Amount`
+they add up to. Days past due are the calendar days from the due date to the as-of date:
+
+| Days past due | Column |
+| --- | --- |
+| no due date | `Not Yet Due` |
+| less than 0 (due after the as-of date) | `Not Yet Due` |
+| 0 (due on the as-of date) | `Not Yet Due` |
+| 1 to 30 | `Overdue 1-30` |
+| 31 to 60 | `Overdue 31-60` |
+| 61 to 90 | `Overdue 61-90` |
+| 91 and more | `Overdue 90+` |
+
+On the day it falls due a document is not late: the aged report agrees with an overdue list filtered
+by `due < CURRENT_DATE`, and `Overdue 1-30` starts the day after.
+
+::: warning Changed boundary
+Up to 15.45.0 a document due on the as-of date was counted in the first overdue column, which was
+named `Overdue 0-30`. It is now `Not Yet Due` and the column is `Overdue 1-30`
+([#9108](https://github.com/eclipse-dirigible/dirigible/issues/9108)). Regenerate the application to
+get the new boundary; a translation or a client that names the `Overdue 0-30` column follows the new
+name.
+:::
+
+The report declares the date parameter `asOf` itself (do not list it under `parameters:`); left
+empty, it is the day the report is run. Only open documents count: one whose open amount is zero is
+left out, an overpaid credit balance stays in. An aging report aggregates, so its
+[scope](#scope-which-lifecycle-rows-an-aggregate-counts) defaults to `live`.
+
 ### kind: statement - balance sheets and income statements
 
 A balance report answers "what is the balance of each account". A statutory statement asks something
