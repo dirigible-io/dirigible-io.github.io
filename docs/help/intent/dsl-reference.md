@@ -455,7 +455,9 @@ not retrofit itself onto that table - the same caveat every schema change carrie
 
 Entity-level extras: `order: [Id, Product, Quantity, ...]` sequences form controls and list
 columns; `duplicable: true` adds a Duplicate button on a document (clones header + items through
-the normal create path - see [duplicable](#duplicable-what-a-copy-does-not-carry-over)); `imports: |`
+the normal create path - see [duplicable](#duplicable-what-a-copy-does-not-carry-over));
+`createItems:` copies the lines of a picked source document when the record is created (see
+[createItems](#createitems-a-plain-create-copies-the-lines-of-the-document-it-names)); `imports: |`
 injects Java import lines into the generated repository (pairs with calculated actions);
 `aggregate: true` on a document master's numeric field keeps it equal to the sum of the items'
 same-named field (the totals footer).
@@ -504,6 +506,55 @@ would make every duplicate fail on the server's own "field is required".
 
 The copy is made by the document page, one request per line, and is not atomic: a line that fails
 leaves a half-copied draft, which the user can complete or delete.
+
+## createItems - a plain create copies the lines of the document it names
+
+```yaml
+- name: VatProtocol
+  relations:
+    - { name: PurchaseInvoice, kind: manyToOne, to: PurchaseInvoice }   # add model: when another model owns it
+  createItems:
+    via: PurchaseInvoice          # the to-one of THIS entity that names the source document
+    from: PurchaseInvoiceItem     # the source document's line entity
+    to: VatProtocolItem           # this entity's own line entity (its composition child)
+    map: { name: name, quantity: quantity, price: price }   # line property <- source line property
+    defaults: { note: copied }    # optional: now or a literal
+```
+
+A [`generates`](#generates-create-from) create-from copies the source's lines (`items:`) only
+through its button on the **source**. The same document made from its own **New** form, or by a
+`POST` to its controller, with the source picked in a to-one relation used to get the header and no
+lines. `createItems` declares which lines that create copies. `from` / `to` / `map` / `defaults` are
+the vocabulary of `generates: items:`, with the same convention: `from` holds a to-one named after
+the source document, `to` a composition named after this entity.
+
+* **One transaction.** The header and its lines are one unit of work: a line the target refuses
+  takes the header back with it, and the `400` names the source line it was mapped from. The source
+  lines are read before the header is saved.
+* **On the server, for every client.** The generated create controllers (the power one and the
+  personal / partner ones) copy, so the New form and a REST client behave alike. The form stays on
+  the saved document and shows the copied lines at once.
+* **Ordinary lines.** Each line is written through its own repository - its checks, its events and
+  the header's `aggregate` totals run - and stays editable like a line typed by hand.
+* **A cross-model source.** With `model:` on the `via` relation the lines are read from the owner
+  model, the way `fromUses:` reads a create-from's source.
+* **No double copy.** Only a create through the controllers copies. A `generates:` run fills the
+  lines from its own `items:`, and a Duplicate brings the lines of the record it copies - so keep
+  the create-from's `items:` beside this block. A create naming no source copies nothing, and so
+  does a later update.
+* **A create that sends its own lines.** A line is not part of the header's payload: it is posted
+  to the line's own controller once the header exists, and it is one more line beside the copied
+  ones. Nothing is replaced and nothing is copied a second time.
+
+::: warning Refused at parse
+A `via` that is not a `manyToOne` / `oneToOne` of the entity, or is its composition; a `from` that
+is not a collection of the source document (no to-one named after it); a `to` that is not the
+entity's own composition child; an empty `map`; a `map` or `defaults` key the line entity does not
+declare; a `map` source the source line does not declare, or a `relation.field` path; a `map` entry
+writing the line's reference to its document. `where`, `refuse`, `backLink` and `fromReport` belong
+to `generates: items:` and are unknown keys here. A cross-model `from` is checked at Generate,
+against the owner model.
+:::
 
 ## renamedFrom / dropped - evolving a table that already holds data
 
