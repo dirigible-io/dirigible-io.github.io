@@ -3415,6 +3415,18 @@ not a Java keyword and not one the platform already uses (`language`, `filter`, 
 A [balance report](#reports-read-only-aggregations) declares its own `fromDate`/`toDate` window; it
 may add further parameters, but not redeclare those two.
 
+**A target in another model keeps its owner's type.** The relation of a `relation.field` target may
+be cross-model (`CustomerPayment.date`, the payment owned by a `uses:` model). The generator reads
+the field's type from the owner's generated `.model`, so a parameter over another model's date is a
+date picker compared as a date, and a number is a number - the same holds for a dimension or a
+`min` / `max` measure naming such a field, and for a `period:` window over it. Earlier versions typed
+such a field as text, and a date window over it failed on every read. Because the parser cannot
+see into the owner model, these are refused by **Generate**, each naming the report and the target:
+a field the owner does not declare, a parameter whose type the owner's `.model` does not say
+(generate the owner model first), a `period:` over a field that is no date or timestamp, `like` over
+a field that is not text, a relative `initial` on a field that is no date, and a bound with neither
+an `initial` nor a neutral default.
+
 ### kind: statement - balance sheets and income statements
 
 A balance report answers "what is the balance of each account". A statutory statement asks something
