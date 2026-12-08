@@ -53,7 +53,7 @@ complete worked example.
 | [`rollups`](#rollups-denormalised-parent-totals) | counts, sums, balance + status maintenance, transitive chains |
 | [`rollups[].where`](#which-children-count-where) | which child rows a roll-up counts - `eq` / `ne` terms, `value: null` for an empty property |
 | [`settlements`](#settlements-payment-allocation) | auto-allocation of payments across open invoices |
-| [`reports`](#reports-read-only-aggregations) | aggregations, charts, dashboard KPI tiles, balance reports, financial and cash-flow statements, user-set parameters |
+| [`reports`](#reports-read-only-aggregations) | aggregations, charts, dashboard KPI tiles, balance reports, financial and cash-flow statements, user-set parameters, rows that open the records they count |
 | [`widgets`](#widgets-custom-dashboard-tiles) | custom KPI / embedded-page dashboard tiles |
 | [`seeds`](#seeds-initial-data) | initial data, CSV-backed sets, translations |
 | [`notifications`](#notifications-email-on-change) | email on create/update/delete |
@@ -3414,6 +3414,48 @@ not a Java keyword and not one the platform already uses (`language`, `filter`, 
 
 A [balance report](#reports-read-only-aggregations) declares its own `fromDate`/`toDate` window; it
 may add further parameters, but not redeclare those two.
+
+### A row opens the records it counts
+
+Nothing to declare. Each row of a report page, and of the report's `list` tile on the dashboard,
+links to the source's list filtered to the records the row counts - "High | REOPENED | 3" opens
+those three tickets, with one filter chip per dimension. A report gets the links when:
+
+- it is a plain aggregation: no `kind:`, no `aging:`, measures declared, no `filter:` and no
+  lifecycle scope in force;
+- its source is an entity of the same model with its own page (not a composition child);
+- every dimension is a column of the source's `list:` and either a bare to-one relation (matched by
+  its label) or an `integer`, `decimal` or `boolean` field (matched by its value).
+
+A row with an empty dimension stays plain text, and so does every row of a report that does not
+meet the conditions - a link never opens more records than its row counts.
+
+**A date window keeps the links, and they carry it.** The one kind of `parameters:` a linking
+report may have is a date window: `ge` and `le` bounds (one of each at most, or one alone) over the
+same `date` or `timestamp` field of the source, which must be a column of the source's `list:`.
+
+```yaml
+entities:
+  - name: Ticket
+    list: [subject, priority, status, openedOn]   # openedOn is listed, so the window can be repeated
+reports:
+  - name: TicketsByStatus
+    source: Ticket
+    dimensions: [status]
+    measures: ["count(*)"]
+    parameters:
+      - { name: fromDate, target: openedOn, op: ge }
+      - { name: toDate,   target: openedOn, op: le }
+```
+
+The link adds the window to the row's dimensions, and the list opens with its date-range filter set
+to it, shown as a chip the user can change or remove. The report page links with the dates its rows
+were read with; a dashboard tile, which always shows the parameters' defaults, with each bound's
+`initial`. A bound left at all time adds nothing.
+
+Any other parameter (an `eq` selector, a `like` search, a numeric bound), a window over a
+`relation.field` path, and a window over a date that is not in the entity's `list:` leave the rows
+as plain text: list the date to keep the links.
 
 ### kind: statement - balance sheets and income statements
 
