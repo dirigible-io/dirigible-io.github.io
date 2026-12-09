@@ -3814,7 +3814,7 @@ mailLayouts:
 
 ## schedules - cron
 
-Per matching row, exactly one of `notify` or `generate`:
+Per matching row, `notify` and/or `generate`, or a hand-written [`delegate`](#delegate-a-clock-for-hand-written-code):
 
 ```yaml
 schedules:
@@ -3906,6 +3906,46 @@ and what one refused child costs:
 - Without `where:` and `onRefused`, a children entry generates exactly as before.
 
 See [glue › schedules](/help/intent/glue#schedules) for the rest of the schedule block.
+
+### delegate - a clock for hand-written code
+
+Work on a clock that is neither a message nor a record - a sweep that reads another system and writes
+what it found, a poll - keeps its clock in the model and its logic in a hand-written class:
+
+```yaml
+schedules:
+  - name: reviewStateSweep
+    cron: "@config:REVIEW_SWEEP_CRON"            # read from the configuration when the job is registered
+    entity: PurchaseRequest
+    where:
+      - { field: status, op: eq, value: WAITING }
+    delegate: custom.requests.ReviewStateSweep   # called once per matching row
+  - name: exchangeRatePoll
+    cron: "0 0 6 * * ?"
+    delegate: custom.rates.ExchangeRatePoll      # no entity: called once per firing
+```
+
+- The class is a client-Java `@Component`. With an `entity` it implements
+  `java.util.function.Consumer` of the row (a `Consumer<PurchaseRequestEntity>`, or `Consumer<Object>`
+  as scaffolded), and the generated `gen/events/<module>/<Schedule>Job.java` hands it every row the
+  `where:` selects - local or cross-model through `model:`. Without an `entity` it implements
+  `Runnable` and is called once per firing.
+- The job takes the class through its constructor, so it is named fully qualified. When the class is
+  under `custom.` and the project does not have it, Generate scaffolds a stub there once and never
+  overwrites it.
+- A row the class throws on is logged with the row's key and the tick goes on with the next row; the
+  tick logs how many rows were handled and how many failed. No transaction is opened around a call:
+  writes that must commit together go in one `UnitOfWork.call(...)`, and the entity is written through
+  its generated repository.
+- `delegate` is the schedule's whole action: combined with `notify`, `generate` or `escalate` it is
+  refused, and so is a `where:` without an `entity:`.
+
+**A cron read from the configuration.** The `cron` of any schedule may be `"@config:KEY"`, as a notify
+recipient may: the job reads the key with `Configurations.get` when it is registered (on publish and on
+start), so a deployment sets `REVIEW_SWEEP_CRON=0 */5 * * * ?` as an environment variable or a
+configuration value. The value is handed to the Quartz scheduler as written, so it is a Quartz
+expression (seconds first, `?` in the day field that carries no schedule). An unset key logs an ERROR
+naming it and the job is not scheduled; an empty key is refused at Generate.
 
 ## integrations - outbound HTTP
 
