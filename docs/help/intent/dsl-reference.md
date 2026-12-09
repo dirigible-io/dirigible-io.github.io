@@ -140,6 +140,9 @@ entities:
 # AND a server-side check in the generated controller, so an API caller cannot bypass the form.
 - { name: email, type: string, length: 320, pattern: '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$' }
 - { name: iban,  type: string, length: 34,  pattern: '^[A-Z]{2}[0-9]{2}[A-Za-z0-9]{11,30}$' }
+# A named format (string fields only, never beside pattern): email, iban (shape and check digits)
+# or url - an absolute http(s) address, shown as a link that opens in a new tab (see below):
+- { name: requestUrl, type: string, length: 2000, format: url }
 # Stored form (string / text fields only), applied before the pattern reads it (see below):
 - { name: phone, type: string, length: 20, normalize: [strip: " -()"], pattern: '^\+[1-9][0-9]{6,14}$' }
 - { name: vatNumber, type: string, length: 20, unique: true, normalize: [trim, emptyToNull] }
@@ -155,6 +158,20 @@ as one regular expression - leave those fields unpatterned rather than encode on
 as if it were universal. On a numeric field the attribute already means the DISPLAY format, so the
 parser rejects a regex there. The emitted controller splices the regex into a Java string literal,
 so backslashes are escaped for you.
+
+`format` names a format instead of writing a `pattern`: `email` (the address shape and an e-mail
+input), `iban` (the IBAN shape and its ISO 7064 check digits) or `url`. A `url` field accepts an
+absolute `http://` or `https://` address with a host and nothing else: the generated controllers
+refuse any other value with a 400 that names the field and says "Enter a web address that starts with
+http:// or https://", in the reader's language. The edit form uses a URL input. Wherever the value is
+shown rather than edited, it is a link that opens in a new tab (`rel="noopener noreferrer"`): the
+record's preview and Details, the list cells and the record sheet, the My and Partner pages, the
+composition panels and related registers, the document lines, and a read-only field of a task form -
+so the pull request or ticket a reviewer has to look at is one click away. Clicking the link in a
+list row opens the address, not the row. Only a value that is an http(s) address becomes a link; a
+row written before the field declared the format, or imported, keeps any other value as text, so a
+`javascript:` value is never a link. In a `notify` `html:` body the placeholder is the escaped value,
+as for every field.
 
 `normalize` brings a text value to the form it is stored in before `pattern`, the length check and
 `checks` read it, so a strict pattern does not refuse the way people paste a value. The transforms
