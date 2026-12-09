@@ -141,6 +141,9 @@ entities:
 # AND a server-side check in the generated controller, so an API caller cannot bypass the form.
 - { name: email, type: string, length: 320, pattern: '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$' }
 - { name: iban,  type: string, length: 34,  pattern: '^[A-Z]{2}[0-9]{2}[A-Za-z0-9]{11,30}$' }
+# A named format (string fields only, never beside pattern): email, iban (shape and check digits)
+# or url - an absolute http(s) address, shown as a link that opens in a new tab (see below):
+- { name: requestUrl, type: string, length: 2000, format: url }
 # Stored form (string / text fields only), applied before the pattern reads it (see below):
 - { name: phone, type: string, length: 20, normalize: [strip: " -()"], pattern: '^\+[1-9][0-9]{6,14}$' }
 - { name: vatNumber, type: string, length: 20, unique: true, normalize: [trim, emptyToNull] }
@@ -156,6 +159,20 @@ as one regular expression - leave those fields unpatterned rather than encode on
 as if it were universal. On a numeric field the attribute already means the DISPLAY format, so the
 parser rejects a regex there. The emitted controller splices the regex into a Java string literal,
 so backslashes are escaped for you.
+
+`format` names a format instead of writing a `pattern`: `email` (the address shape and an e-mail
+input), `iban` (the IBAN shape and its ISO 7064 check digits) or `url`. A `url` field accepts an
+absolute `http://` or `https://` address with a host and nothing else: the generated controllers
+refuse any other value with a 400 that names the field and says "Enter a web address that starts with
+http:// or https://", in the reader's language. The edit form uses a URL input. Wherever the value is
+shown rather than edited, it is a link that opens in a new tab (`rel="noopener noreferrer"`): the
+record's preview and Details, the list cells and the record sheet, the My and Partner pages, the
+composition panels and related registers, the document lines, and a read-only field of a task form -
+so the pull request or ticket a reviewer has to look at is one click away. Clicking the link in a
+list row opens the address, not the row. Only a value that is an http(s) address becomes a link; a
+row written before the field declared the format, or imported, keeps any other value as text, so a
+`javascript:` value is never a link. In a `notify` `html:` body the placeholder is the escaped value,
+as for every field.
 
 `normalize` brings a text value to the form it is stored in before `pattern`, the length check and
 `checks` read it, so a strict pattern does not refuse the way people paste a value. The transforms
@@ -1912,6 +1929,20 @@ the same process set is visible - and when it resolves to nobody (a null hop, a 
 blank identity) the task is created unassigned and the fallback group can still claim it. That is
 what stops an unresolvable path from minting a task nobody can see.
 
+When **more than one role** may decide a task - "an approver decides, and so may an administrator of
+the module" - give `assignee` a **list** of role names. Each name becomes a candidate group of the
+task, so a user holding either role finds it in their Inbox and may claim and complete it, and nobody
+needs a third role made for both groups' people. A walk's `fallback` takes the same list:
+
+```yaml
+- { name: review,  kind: userTask, args: { assignee: [approver, moduleAdmin], form: ReviewRequest } }
+- { name: confirm, kind: userTask, args: { assignee: { path: employee.manager, fallback: [approver, moduleAdmin] } } }
+```
+
+Every entry is a role name, resolved to its declared role as a single name is. Generate refuses an
+empty `assignee` list, and `personal` or a relation walk inside a list - each routes the task to one
+person, not to a group. The warning about a role no `permissions:` entry declares covers each name.
+
 A setter can also write **one hop away**: the path of a `setField`, `clearField` or
 `setRelationField` may be `<relation>.<member>`, through a to-one relation of the trigger entity. A
 flow started by one record can then move the record it belongs to - an approval request moving its
@@ -1960,7 +1991,12 @@ it (a reply arrives, a payment lands, a goods receipt posts) - the generated lis
 the trigger entity's stamped `ProcessId`, through the `via:` back-reference when the event entity is
 a different one. **`timeout:`** / **`expire:`** are boundary timers on a user task: `after:` an
 ISO-8601 duration for a non-cancelling reminder, `until:` a `date`/`timestamp` field re-read at task
-entry for a cancelling expiry. Details: [processes](/help/intent/intent-file#processes).
+entry for a cancelling expiry. **`endOn:`** ends a waiting user task on an entity event - a request
+withdrawn, a matter decided elsewhere - and continues the flow at that entry's own `next`:
+`endOn: [ { onTransition: PurchaseRequest, when: "Status == WITHDRAWN", next: closeRequest } ]`. The
+task leaves the Inbox; an `onUpdate` entry must carry a `when`. Details:
+[processes](/help/intent/intent-file#processes),
+[endOn](/help/intent/intent-file#endon-end-a-waiting-user-task-on-a-data-event).
 
 A step's failure is modelled too - **`retry:`** re-attempts it on a declared cycle, **`onError:`**
 routes the exhausted (or non-retried) failure like a decision branch, and a `setField` value of
@@ -2007,7 +2043,8 @@ It emits a BPMN parallel-gateway fork/join: the fork fans an unconditioned flow 
 synthesized converging gateway waits for **all** branches before the single flow to `next`.
 
 A branch is a **chain**, not a single step: it continues through that step's own routing - its
-`next`, a decision's `then`/`else`, a boundary `timeout`/`expire` - and it may itself be a nested
+`next`, a decision's `then`/`else`, a boundary `timeout`/`expire`, an `endOn` entry's `next` - and it
+may itself be a nested
 `parallel` with its own fork/join pair:
 
 ```yaml
@@ -3779,6 +3816,20 @@ written and every `{placeholder}` value is HTML-escaped. See
     html: "<p>Your membership is <strong>active</strong>.</p>"
 ```
 
+A shared header and footer are declared once: a top-level `mailLayouts:` list of `{ name, html, body }`
+layouts, each part carrying `{content}` exactly once, picked by a block's `layout: <name>` or the
+model's `mailLayout:` default (`layout: none` opts out). The block's `html` / `body` fill the slots and
+the layout's own placeholders resolve as the block's. See
+[glue › one look for every mail](/help/intent/glue#one-look-for-every-mail-maillayouts).
+
+```yaml
+mailLayout: standard
+mailLayouts:
+  - name: standard
+    html: '<div class="header">Acme</div>{content}<div class="footer">Acme Ltd</div>'
+    body: "{content}\n\n-- Acme"
+```
+
 ### A line that depends on the record - `{#if}`
 
 A `subject:`, `body:` or `html:` of any notify block may keep or leave out a sentence with
@@ -3809,7 +3860,7 @@ no field that exists only to carry a sentence to the mail:
 
 ## schedules - cron
 
-Per matching row, exactly one of `notify` or `generate`:
+Per matching row, `notify` and/or `generate`, or a hand-written [`delegate`](#delegate-a-clock-for-hand-written-code):
 
 ```yaml
 schedules:
@@ -3901,6 +3952,46 @@ and what one refused child costs:
 - Without `where:` and `onRefused`, a children entry generates exactly as before.
 
 See [glue › schedules](/help/intent/glue#schedules) for the rest of the schedule block.
+
+### delegate - a clock for hand-written code
+
+Work on a clock that is neither a message nor a record - a sweep that reads another system and writes
+what it found, a poll - keeps its clock in the model and its logic in a hand-written class:
+
+```yaml
+schedules:
+  - name: reviewStateSweep
+    cron: "@config:REVIEW_SWEEP_CRON"            # read from the configuration when the job is registered
+    entity: PurchaseRequest
+    where:
+      - { field: status, op: eq, value: WAITING }
+    delegate: custom.requests.ReviewStateSweep   # called once per matching row
+  - name: exchangeRatePoll
+    cron: "0 0 6 * * ?"
+    delegate: custom.rates.ExchangeRatePoll      # no entity: called once per firing
+```
+
+- The class is a client-Java `@Component`. With an `entity` it implements
+  `java.util.function.Consumer` of the row (a `Consumer<PurchaseRequestEntity>`, or `Consumer<Object>`
+  as scaffolded), and the generated `gen/events/<module>/<Schedule>Job.java` hands it every row the
+  `where:` selects - local or cross-model through `model:`. Without an `entity` it implements
+  `Runnable` and is called once per firing.
+- The job takes the class through its constructor, so it is named fully qualified. When the class is
+  under `custom.` and the project does not have it, Generate scaffolds a stub there once and never
+  overwrites it.
+- A row the class throws on is logged with the row's key and the tick goes on with the next row; the
+  tick logs how many rows were handled and how many failed. No transaction is opened around a call:
+  writes that must commit together go in one `UnitOfWork.call(...)`, and the entity is written through
+  its generated repository.
+- `delegate` is the schedule's whole action: combined with `notify`, `generate` or `escalate` it is
+  refused, and so is a `where:` without an `entity:`.
+
+**A cron read from the configuration.** The `cron` of any schedule may be `"@config:KEY"`, as a notify
+recipient may: the job reads the key with `Configurations.get` when it is registered (on publish and on
+start), so a deployment sets `REVIEW_SWEEP_CRON=0 */5 * * * ?` as an environment variable or a
+configuration value. The value is handed to the Quartz scheduler as written, so it is a Quartz
+expression (seconds first, `?` in the day field that carries no schedule). An unset key logs an ERROR
+naming it and the job is not scheduled; an empty key is refused at Generate.
 
 ## integrations - outbound HTTP
 

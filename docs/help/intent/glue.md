@@ -212,6 +212,41 @@ The two travel as **one** message, `multipart/alternative` with the plain part f
 - **Placeholders follow exactly the `body` rules**: the same field and one-hop `relation.field` paths, the `record.` scope inside a [fan-out](#one-message-per-related-row-foreach), `{escalation.<field>}` on an escalating schedule, and the same rejections for an unknown field or a multi-hop path.
 - It works at all four call sites. A block without `html` generates exactly what it did before.
 
+### One look for every mail: `mailLayouts:`
+
+An application's e-mails usually share a look: a header, a card around the content, a footer that says why the recipient gets the mail. Declare it **once** as a named layout with a `{content}` slot, instead of repeating the markup in every notify block:
+
+```yaml
+mailLayout: standard                  # the default every notify block takes
+mailLayouts:
+  - name: standard
+    html: |
+      <table><tr><td class="header">Acme</td></tr>
+      <tr><td>{content}</td></tr>
+      <tr><td class="footer">You get this e-mail because you placed a request.</td></tr></table>
+    body: |
+      {content}
+
+      -- Acme
+
+notifications:
+  - name: requestDecided
+    event: { onUpdate: PurchaseRequest }
+    to: requester.email
+    subject: "Your request was decided"
+    body: "Request {number} was decided."
+    html: "<p>Request <strong>{number}</strong> was decided.</p>"
+```
+
+The rules:
+
+- **The block's `html` fills the layout's `html` slot, its `body` the layout's `body` slot.** `subject` is never wrapped. A part the block does not write stays absent (a layout never adds an HTML part to a plain-text block), and a part the layout does not carry goes out as the block wrote it.
+- **Picking a layout:** `layout: <name>` on the block, else the model's `mailLayout:` default; `layout: none` keeps one block out of the default. It works at all four call sites.
+- **Placeholders in the layout are the block's placeholders.** A `{field}` in the footer resolves against the record the message is about (the row inside a `forEach`) and is HTML-escaped in the `html` part, exactly as in the block.
+- **Generate refuses** a `layout:` / `mailLayout:` naming an undeclared layout (listing the declared ones), a layout whose `html` or `body` does not carry `{content}` exactly once, a layout with neither part, a duplicate name, the reserved name `none`, and an unknown key.
+- **Translation:** the layout becomes part of each message's text, so the generated `mail` section of the model catalog holds the wrapped `html` / `body` per message, and a translated catalog translates the layout with each message.
+- A model without `mailLayouts` generates exactly what it did before.
+
 ### One message per related row: `forEach`
 
 Some sends are per-row rather than per-record - a payroll run mails every payslip to its own employee.
@@ -1112,6 +1147,7 @@ The event-then-action glue above, plus the data-flow glue documented in the
 | Effective-dated register lookup (`resolves` - fill a to-one from the row valid on a date) | implemented |
 | Owner-based user-task assignment (`assignee: personal`) | implemented |
 | Resolver-path task assignment (`assignee: { path, fallback }` - a to-one walk off the trigger record) | implemented (see [DSL reference](/help/intent/dsl-reference#processes)) |
+| A user task for several roles (`assignee: [a, b]`, and the same list for a `fallback`) | implemented (see [DSL reference](/help/intent/dsl-reference#processes)) |
 | Waits (`wait` step - park on an entity event, correlate by `ProcessId`) | implemented |
 | Boundary timers (userTask `timeout:` reminder / `expire:` date-driven withdrawal) | implemented |
 | Standard per-document PDF print templates | implemented (see [Printing](/help/intent/printing)) |
