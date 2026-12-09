@@ -1959,7 +1959,12 @@ it (a reply arrives, a payment lands, a goods receipt posts) - the generated lis
 the trigger entity's stamped `ProcessId`, through the `via:` back-reference when the event entity is
 a different one. **`timeout:`** / **`expire:`** are boundary timers on a user task: `after:` an
 ISO-8601 duration for a non-cancelling reminder, `until:` a `date`/`timestamp` field re-read at task
-entry for a cancelling expiry. Details: [processes](/help/intent/intent-file#processes).
+entry for a cancelling expiry. **`endOn:`** ends a waiting user task on an entity event - a request
+withdrawn, a matter decided elsewhere - and continues the flow at that entry's own `next`:
+`endOn: [ { onTransition: PurchaseRequest, when: "Status == WITHDRAWN", next: closeRequest } ]`. The
+task leaves the Inbox; an `onUpdate` entry must carry a `when`. Details:
+[processes](/help/intent/intent-file#processes),
+[endOn](/help/intent/intent-file#endon-end-a-waiting-user-task-on-a-data-event).
 
 A step's failure is modelled too - **`retry:`** re-attempts it on a declared cycle, **`onError:`**
 routes the exhausted (or non-retried) failure like a decision branch, and a `setField` value of
@@ -2006,7 +2011,8 @@ It emits a BPMN parallel-gateway fork/join: the fork fans an unconditioned flow 
 synthesized converging gateway waits for **all** branches before the single flow to `next`.
 
 A branch is a **chain**, not a single step: it continues through that step's own routing - its
-`next`, a decision's `then`/`else`, a boundary `timeout`/`expire` - and it may itself be a nested
+`next`, a decision's `then`/`else`, a boundary `timeout`/`expire`, an `endOn` entry's `next` - and it
+may itself be a nested
 `parallel` with its own fork/join pair:
 
 ```yaml
