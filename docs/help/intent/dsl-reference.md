@@ -3778,6 +3778,20 @@ written and every `{placeholder}` value is HTML-escaped. See
     html: "<p>Your membership is <strong>active</strong>.</p>"
 ```
 
+A shared header and footer are declared once: a top-level `mailLayouts:` list of `{ name, html, body }`
+layouts, each part carrying `{content}` exactly once, picked by a block's `layout: <name>` or the
+model's `mailLayout:` default (`layout: none` opts out). The block's `html` / `body` fill the slots and
+the layout's own placeholders resolve as the block's. See
+[glue › one look for every mail](/help/intent/glue#one-look-for-every-mail-maillayouts).
+
+```yaml
+mailLayout: standard
+mailLayouts:
+  - name: standard
+    html: '<div class="header">Acme</div>{content}<div class="footer">Acme Ltd</div>'
+    body: "{content}\n\n-- Acme"
+```
+
 ## schedules - cron
 
 Per matching row, exactly one of `notify` or `generate`:
