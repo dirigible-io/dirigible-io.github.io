@@ -367,6 +367,33 @@ steps:
 
 The expire date is **re-read at task entry** by a generated loader delegate inserted before the task, so editing the date mid-flow moves the timer. A `date` field names the *last valid day* - the timer fires at the start of the day after it; a `timestamp` fires at its instant; a `null` value arms a far-future date so the timer never effectively fires. The Flowable async job executor (always active) runs the timer jobs - no configuration needed.
 
+### endOn - end a waiting user task on a data event
+
+An approval is often not the only way a matter gets decided: the requester withdraws the request, or it is decided in another system and the record is updated from there. `endOn:` on a `userTask` lists the entity events that **end** the waiting task, each with the step the flow continues at. The task leaves every Inbox and nobody completes it:
+
+```yaml
+steps:
+  - name: review
+    kind: userTask
+    args:
+      assignee: approver
+      form: ReviewRequest
+      endOn:
+        - { onTransition: PurchaseRequest, when: "Status == WITHDRAWN", next: closeRequest }
+        - { onCreate: RequestNote, via: request, when: "Kind == DECISION", next: end }
+      next: approved
+  - { name: closeRequest, kind: serviceTask, args: { setRelationField: Status, value: CLOSED, next: end } }
+  - { name: approved,     kind: serviceTask, args: { setRelationField: Status, value: APPROVED, next: end } }
+```
+
+- `onCreate | onUpdate | onTransition: <Entity>` - exactly one per entry, with the `via:` rule of a [`wait`](#wait-park-the-process-on-a-data-event): the event entity's to-one to the trigger entity, required when they differ, refused when the event entity is the trigger entity. `onDelete` is refused - a deleted record already cancels its process (`whenDeleted`).
+- `when:` - what a trigger's `when` takes: one comparison or a list, over the **event record**, a status name resolving to its seed id. An `onUpdate` entry **must** carry one: without it any save of the record, the approver's own edit included, would end the task.
+- `next:` - a declared step or `end`, routed like a decision branch (route the main flow around the branch steps with `next`).
+
+A status written by a `transitions:` button or a workflow step is published on `-transitioned`, not `-updated`, so an entry that means a status change binds `onTransition`. Each entry is generated as an interrupting message boundary event on the task, and a listener on the event entity's topic that correlates its message on the instance the record's `ProcessIds` stamp names. Only a **waiting** task is ended: an event from before the task was entered, or after it was completed, does nothing and is not kept for later. When the record may already be in the ending state as the task is reached, put a `decision` on that state before the task. The process needs a `trigger:`.
+
+Use `endOn` when an event on the record overtakes one task; `abortOn` when the whole flow must stop; `expire` when a date on the record ends the task.
+
 ### retry / onError - step resilience on a delegate or a notify service task
 
 A service task that talks to something remote - provision a schema, register a client in an identity provider, call a partner API, send a mail - fails sometimes, and what happens then is part of the model, not the runtime's default. Two optional args, on the two service-task shapes whose work is such a call: `delegate:` and `notify:`.
