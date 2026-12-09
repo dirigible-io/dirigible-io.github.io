@@ -59,6 +59,7 @@ complete worked example.
 | [`notifications`](#notifications-email-on-change) | email on create/update/delete |
 | [notify link placeholders](/help/intent/glue#links-back-to-the-application-recordurl-inboxurl-appurl) | `{recordUrl}` / `{inboxUrl}` / `{appUrl}` - a message that carries the way back into the application |
 | [`{shareUrl}`](/help/intent/sharing#mailing-a-link-shareurl) | a share link to the issued copy of a `share:` record, created when the message is sent - for the reader without an account |
+| [`{#if}` in a notify text](#a-line-that-depends-on-the-record-if) | keep or leave out a sentence of a message on a value being set or on a comparison over the record; an empty value prints as nothing |
 | [`notify.forEach`](/help/intent/glue#one-message-per-related-row-foreach) | fan a notify block out over a related collection: one message per row, every bare path resolved against the row |
 | [`attach: recordPrint`](/help/intent/glue#one-document-many-recipients-attach-recordprint) | in a fan-out: attach the ANCHOR record's document, rendered once, to every recipient (`{record.<field>}` addresses that record) |
 | [`attach: { report, bind }`](/help/intent/glue#mail-a-report-attach-report-bind) | attach a rendered REPORT instead of a document, its declared `parameters:` bound from the recipient row - the customer statement |
@@ -3828,6 +3829,34 @@ mailLayouts:
     html: '<div class="header">Acme</div>{content}<div class="footer">Acme Ltd</div>'
     body: "{content}\n\n-- Acme"
 ```
+
+### A line that depends on the record - `{#if}`
+
+A `subject:`, `body:` or `html:` of any notify block may keep or leave out a sentence with
+`{#if <condition>}...{/if}`, so a message that depends on what happened needs no hand-written Java and
+no field that exists only to carry a sentence to the mail:
+
+```yaml
+    subject: "Request {number}{#if urgent} (urgent){/if}"
+    body: |
+      Your request {number} was declined.
+      {#if declineReason}Reason: {declineReason}{/if}
+      {#if Status == APPROVED}It is on its way.{/if}
+```
+
+- The condition is a **path** a placeholder of the block could read (a field, a to-one, `relation.field`,
+  `record.<field>` inside a `forEach`, `escalation.<field>`), which holds when its value is set - not
+  empty, and `true` for a boolean - or **one comparison** `<Property> ==|!= <literal>` over the
+  record's own property, exactly as an `event.when` takes it, a status by its seeded name.
+- A block alone on its line takes the line with it when it is left out, so no empty line is left
+  where the sentence was.
+- Blocks do not nest and there is no `else`: write `{#if Status == X}` and `{#if Status != X}`. An
+  unclosed block, a nested one, another directive, or a condition that does not resolve fails
+  Generate.
+- An empty value - a field without a value, a relation that is not set - prints as nothing, never
+  `null`, in every part of the message.
+- A translation of the text in the model catalog may move a block but must copy its condition exactly
+  as authored.
 
 ## schedules - cron
 
