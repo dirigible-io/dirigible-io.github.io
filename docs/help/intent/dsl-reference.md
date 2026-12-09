@@ -1911,6 +1911,36 @@ the same process set is visible - and when it resolves to nobody (a null hop, a 
 blank identity) the task is created unassigned and the fallback group can still claim it. That is
 what stops an unresolvable path from minting a task nobody can see.
 
+A user task can **stamp its decision on the record** it decided - who completed it, and when - for the
+record's page ("approved by, approved at"), a list, a report or a notify body, with no hand-written
+delegate reading the engine's variables:
+
+```yaml
+- name: review
+  kind: userTask
+  args:
+    assignee: approver
+    form: ReviewRequest
+    stamp: { by: decidedBy, at: decidedAt }
+```
+
+- **`by`** names a `string` field of the trigger record, which receives the completer's login, or a
+  to-one relation to the entity that declares `identity:` (e.g. `by: ApprovedBy` to an `Employee`),
+  which receives the completer's record. A completer with no such record (an administrator, a
+  technical user) leaves the relation as it is, with a warning in the log; the moment is still stamped.
+- **`at`** names a `timestamp` field, which receives the moment of completion. Either key may stand
+  alone.
+- **Inside the completion.** The generated `<Process><Step>StampListener` is the task's `complete`
+  listener, so whatever completes the task (the Inbox, the record page, the REST API) stamps the record,
+  and a stamp that cannot be written fails the completion. The completer is the user the platform
+  recorded for the completion.
+- **A platform write.** One targeted write of the stamped columns, publishing no `-updated` event, so
+  declare the fields `readOnly: true` - nobody edits them through a form.
+- Refused at Generate: an empty stamp or another key, a process without a trigger entity, a `by` that
+  is neither a string field nor a to-one relation of the trigger record, a relation whose target
+  declares no `identity:` (a cross-model target is checked against its owner's model), an `at` that is
+  not a timestamp field, and a `stamp` on any step but a user task.
+
 A setter can also write **one hop away**: the path of a `setField`, `clearField` or
 `setRelationField` may be `<relation>.<member>`, through a to-one relation of the trigger entity. A
 flow started by one record can then move the record it belongs to - an approval request moving its
