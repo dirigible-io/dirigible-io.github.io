@@ -1911,6 +1911,20 @@ the same process set is visible - and when it resolves to nobody (a null hop, a 
 blank identity) the task is created unassigned and the fallback group can still claim it. That is
 what stops an unresolvable path from minting a task nobody can see.
 
+When **more than one role** may decide a task - "an approver decides, and so may an administrator of
+the module" - give `assignee` a **list** of role names. Each name becomes a candidate group of the
+task, so a user holding either role finds it in their Inbox and may claim and complete it, and nobody
+needs a third role made for both groups' people. A walk's `fallback` takes the same list:
+
+```yaml
+- { name: review,  kind: userTask, args: { assignee: [approver, moduleAdmin], form: ReviewRequest } }
+- { name: confirm, kind: userTask, args: { assignee: { path: employee.manager, fallback: [approver, moduleAdmin] } } }
+```
+
+Every entry is a role name, resolved to its declared role as a single name is. Generate refuses an
+empty `assignee` list, and `personal` or a relation walk inside a list - each routes the task to one
+person, not to a group. The warning about a role no `permissions:` entry declares covers each name.
+
 A setter can also write **one hop away**: the path of a `setField`, `clearField` or
 `setRelationField` may be `<relation>.<member>`, through a to-one relation of the trigger entity. A
 flow started by one record can then move the record it belongs to - an approval request moving its
