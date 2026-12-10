@@ -18,7 +18,7 @@ DIRIGIBLE_CORS_ALLOWED_ORIGINS=https://app.example.com,capacitor://localhost,tau
 Origin patterns are accepted (`https://*.example.com`). A pattern must name a host to be usable with credentials or on the STOMP handshake - a pattern whose host is only wildcards (`*`, `https://*`, `https://**`) serves bearer clients over HTTP and nothing else. The other `DIRIGIBLE_CORS_*` variables carry sensible defaults - the `Authorization` header is granted, credentials are not. See [Environment variables](/help/reference/environment-variables#cors).
 
 ::: warning Credentials are not for token clients
-`DIRIGIBLE_CORS_ALLOW_CREDENTIALS=true` lets the listed origins send the session cookie. The platform runs without CSRF tokens, so such an origin is fully trusted with the sessions of signed-in users. A client that sends bearer tokens never needs it, and it is refused together with a wildcard origin.
+`DIRIGIBLE_CORS_ALLOW_CREDENTIALS=true` lets the listed origins send the session cookie - on HTTP requests and on the STOMP handshake alike. The platform runs without CSRF tokens, so such an origin is fully trusted with the sessions of signed-in users. A client that sends bearer tokens never needs it, and it is refused together with a wildcard origin.
 :::
 
 ### Behind a reverse proxy
@@ -36,6 +36,8 @@ or let the platform trust the proxy's forwarded headers, so it sees the request 
 ```bash
 SERVER_FORWARD_HEADERS_STRATEGY=framework
 ```
+
+The STOMP broker reads the request the same way, so behind such a proxy the platform's own pages open their STOMP sessions cross-origin too. Listing the platform's own origin lets them through the handshake, but their session cookie then counts only with `DIRIGIBLE_CORS_ALLOW_CREDENTIALS=true` (see [Connect to the STOMP broker](#connect-to-the-stomp-broker)) - a refused CONNECT is logged with the origin and the reason. Trusting the forwarded headers needs neither.
 
 A deployment with no configured origins is not affected - without them the OAuth2 profiles answer no cross-origin request and check none.
 
@@ -113,9 +115,9 @@ client.onConnect = () => {
 client.activate();
 ```
 
-Every frame is authorized: a CONNECT needs a principal (the bearer token, or the cookie session of a page served by the platform or by a listed origin), a client may subscribe to its own `/user/queue/**` destinations only and send to the application destinations under `/ws/**` only. Anything else - an anonymous CONNECT, a subscription to any other destination, another user's queue included, a direct publish to a broker destination - is answered with an ERROR frame reading `Unauthorized` and the connection is closed. A session opened with a token ends when the token expires.
+Every frame is authorized: a CONNECT needs a principal (the bearer token, or the cookie session of a page served by the platform itself - a page on a listed origin carries its cookie into the handshake as well, but that identity counts only with `DIRIGIBLE_CORS_ALLOW_CREDENTIALS=true`, exactly as for an HTTP request; otherwise the CONNECT needs the bearer token), a client may subscribe to its own `/user/queue/**` destinations only and send to the application destinations under `/ws/**` only. Anything else - an anonymous CONNECT, a subscription to any other destination, another user's queue included, a direct publish to a broker destination - is answered with an ERROR frame reading `Unauthorized` and the connection is closed. A session opened with a token ends when the token expires.
 
-Connect over the WebSocket transport, as the example does, or over SockJS: the endpoint at `/stomp` checks origins itself, against the configured origins that name a host - a wildcard never reaches the handshake, which carries the session cookie, so list the origins that may open a socket - and answers its own CORS - with credentials, as the SockJS transports require, whatever `DIRIGIBLE_CORS_ALLOW_CREDENTIALS` says for the rest of the platform. A script running on the platform reaches a Dirigible broker through the `websockets` API with the CONNECT headers as the third argument: `Websockets.createWebsocket(uri, handler, { Authorization: "Bearer " + idToken })` - see [Websockets](/api/net/websockets).
+Connect over the WebSocket transport, as the example does, or over SockJS: the endpoint at `/stomp` checks origins itself, against the configured origins that name a host - a wildcard never reaches the handshake, so list the origins that may open a socket - and answers its own CORS with credentials, as the SockJS transports require. That answer is about the transport only: whether the cookie a cross-origin handshake or SockJS request carries authenticates the session follows `DIRIGIBLE_CORS_ALLOW_CREDENTIALS`, on every transport, and a session refused on that ground gets the same `Unauthorized` ERROR frame with the reason in the server log. A script running on the platform reaches a Dirigible broker through the `websockets` API with the CONNECT headers as the third argument: `Websockets.createWebsocket(uri, handler, { Authorization: "Bearer " + idToken })` - see [Websockets](/api/net/websockets).
 
 ## Exchange a token for a session
 
@@ -153,6 +155,7 @@ These apply without any configuration:
 - Access tokens keep their rules (signature, expiry, `sub` as the name, roles from scopes) and are additionally checked against the issuer of the profile - `DIRIGIBLE_OAUTH2_JWT_ISSUER_URI` overrides it where the tokens name the provider by another URL.
 - On the `basic` and `snowflake` profiles, cross-origin requests no longer carry credentials - a bearer token still works from any origin.
 - The STOMP broker requires an authenticated CONNECT and restricts destinations as described above. Anonymous STOMP clients stop working - the platform's own `websockets` API client included, which connects with a bare CONNECT unless it is given the headers: `Websockets.createWebsocket(uri, handler, { Authorization: "Bearer " + token })`.
+- A STOMP session opened from a listed origin is authenticated by its handshake cookie only with `DIRIGIBLE_CORS_ALLOW_CREDENTIALS=true`; a page on such an origin that relied on the cookie sends the bearer token in its CONNECT frame instead, or the deployment allows credentials for the listed origins. Pages served by the platform itself are not affected - unless a reverse proxy makes them look cross-origin, see [Behind a reverse proxy](#behind-a-reverse-proxy).
 - On the OAuth2 profiles a bearer or anonymous request no longer creates a session.
 - In the single-pool and single-realm multi-tenant modes an ID token must carry the `custom:tenant` claim of the host's tenant - an access token without the claim passes as before.
 
