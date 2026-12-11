@@ -45,6 +45,40 @@ The `*.csvim` file is the **import model**: it lists CSV files to load, the targ
 | `keys`             | Composite primary key spec for idempotent re-imports. |
 | `version`          | Caller-managed version label. |
 
+## Optional seed packs
+
+A file entry can be an **optional seed pack**: a larger reference data set (a country's settlements, a bank list) that a tenant imports only when its Owner chooses it.
+
+```json
+{
+    "table": "COUNTRIES_CITY",
+    "schema": "PUBLIC",
+    "file": "/countries/data/cities-de.csv",
+    "header": true,
+    "useHeaderNames": true,
+    "delimField": ",",
+    "delimEnclosing": "\"",
+    "optional": true,
+    "pack": "cities-de",
+    "label": "Germany - municipalities"
+}
+```
+
+| Field | Notes |
+| ----- | ----- |
+| `optional` | `true` -> the file is not imported on synchronization unless the tenant has chosen its pack. Absent -> imported into every tenant, as before. |
+| `pack`     | Required with `optional`. The id a tenant chooses the pack by: letters, digits, `.`, `_`, `-`, up to 100 characters. Several files (a table and its `_LANG` translations) form one pack by naming the same id; they are imported in the order the `.csvim` lists them. |
+| `label`    | How the pack reads to the tenant's Owner. Defaults to the pack id. |
+
+A `pack` or `label` on a file that is not `optional` is refused when the `.csvim` is parsed.
+
+- **Choosing a pack.** The Owner of a tenant (or an administrator or operator) sees the optional packs of the installed projects under **Settings -> Data packs**, with each pack's row count, and starts an import there. The same is available over REST: `GET /services/core/seed-packs` lists the packs with where the current tenant's import of each stands, and `POST /services/core/seed-packs/{pack}/import` starts one (`202`). No route takes a tenant: it is always the caller's current tenant.
+- **The import** runs in the background, for that tenant only, and reports its progress (`rowsDone` of `rowsTotal`). It is create-if-absent like every seed: a row whose key already exists is left alone. Two imports of the same pack of one tenant never run at once (`409`); an imported pack is not imported again (`409`). A failed import can be started again; the rows already imported are kept.
+- **Later releases.** A completed import is the tenant's choice, recorded per tenant. From then on every synchronization treats the pack like any other seed for that tenant, so rows a later release adds to the pack reach it, and rows the tenant has edited stay as they are. Tenants that did not choose the pack never get its rows.
+- **No removal.** A pack, once imported, stays: business data may refer to its rows.
+
+Give every row of a pack a stable key that does not depend on the tenant or on the order packs are imported in (for example a national settlement code), so a place shipped both in a default seed and in its country's pack is stored once.
+
 ## Reconciliation
 
 On CREATE / UPDATE the synchronizer loads each referenced CSV into the target table. Re-imports use `keys` to decide insert vs update. DELETE removes the imported rows when the artefact is deleted.
