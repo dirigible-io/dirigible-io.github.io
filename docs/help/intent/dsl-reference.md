@@ -1455,12 +1455,19 @@ or delegate. The intent declares only a **reference to a series** - never how th
 
 - **`series`** (mandatory) - the sequence identity. Give several document types (invoice, credit
   note, debit note) the **same series** to share one running number.
-- **`per`** (optional) - a to-one relation of the entity whose value **partitions** the series:
-  each partition value gets its own sequence, prefix and width. The canonical use is
-  `per: Company` - two legal entities in one tenant each owe their own sequential range and must
-  never share a counter. Identical numbers across partitions are correct; the partition only
-  selects which sequence to draw from and never appears in the number. An `EntityStatus` relation
-  cannot partition a series.
+- **`per`** (optional) - a to-one relation of the entity whose value **partitions** the series, or
+  a **list** of them (`per: [CashDesk, Kind]`): each distinct combination of values gets its own
+  sequence, prefix and width. The canonical use is `per: Company` - two legal entities in one
+  tenant each owe their own sequential range and must never share a counter - and
+  `per: [CashDesk, Kind]` keeps one range per cash desk and kind of order. Identical numbers across
+  partitions are correct; the partition only selects which sequence to draw from and never appears
+  in the number, so the unique key is every listed relation followed by the number. An
+  `EntityStatus` relation cannot partition a series, and a relation is listed once.
+  **Changing the partitioning of a series that already has numbers keeps them:** a partition new to
+  the series continues from the next free number of its own rows (the highest number stored for it
+  plus one) instead of the series' initial counter, so `per: CashDesk` becoming
+  `per: [CashDesk, Kind]` needs no migration - a desk whose receipts hold 1 and 3 and whose payment
+  holds 2 numbers its next receipt 4 and its next payment 3.
 - **`stampOn`** - `create` stamps the real number on insert; `issue` puts a UUID placeholder on the
   field at create and generates a `gen/events/<Entity>NumberStamp` delegate that stamps the real
   number when the process reaches the step wired with `delegate: gen.events.<Entity>NumberStamp`.
@@ -1498,6 +1505,11 @@ coordinates, exactly like a `.csvim`'s table and columns):
 {"series": [{"name": "Sales Invoice", "prefix": "SI", "size": 10,
              "partitions": {"table": "CRM_COMPANY", "key": "COMPANY_ID", "label": "COMPANY_NAME"}}]}
 ```
+
+A series partitioned by several relations lists one partition source per relation, in the order
+of `per:` - `"partitions": [{"table": "CASH_DESK", "key": "DESK_ID", "label": "DESK_NAME"},
+{"table": "ORDER_KIND", "key": "KIND_ID", "label": "KIND_NAME"}]` - and its rows are labelled by
+both labels ("Main desk / Cash receipt order").
 
 With a partition source declared, the **Document Numbering** settings label each partition row by
 the entity's display name ("Sales Invoice — ACME Ltd." instead of a raw id) and list a row for
