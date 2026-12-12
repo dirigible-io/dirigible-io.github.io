@@ -154,6 +154,8 @@ entities:
 - { name: Customer, kind: manyToOne, to: Customer, pickable: { when: [registrationNumber != null], message: "Registration data incomplete" } }
 ```
 
+A to-one's `show:` also names the text of its picker when the target has no `name` field and no `label:`: `show: [year]` on a relation to a `FiscalYear` that has only a `year` offers "2025" and "2026", not the rows' database ids. The first `show:` entry that is a field of the target is used - in the option list, the held value, a list column and a filter. A target that has a name is labelled by it, as before (`show:` stays the extra read-only columns there), and an entry that is no field of the target is skipped.
+
 `pattern` is a FORMAT check: it says what a value must look like, not what it must mean. A rule
 that differs per jurisdiction (a national identifier) or that needs a checksum is not expressible
 as one regular expression - leave those fields unpatterned rather than encode one country's rule
