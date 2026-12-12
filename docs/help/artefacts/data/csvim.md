@@ -79,6 +79,24 @@ A `pack` or `label` on a file that is not `optional` is refused when the `.csvim
 
 Give every row of a pack a stable key that does not depend on the tenant or on the order packs are imported in (for example a national settlement code), so a place shipped both in a default seed and in its country's pack is stored once.
 
+## Demo seeds: import only into empty tables
+
+A `.csvim` can declare `"importInto": "emptyTables"` beside `files`:
+
+```json
+{
+  "importInto": "emptyTables",
+  "files": [ ... ]
+}
+```
+
+A demo seed carries fixed ids and imports create-if-absent, so a demo child row whose own id is free would be inserted under a parent id that belongs to a tenant's own record. With the key, the **first** synchronization of the `.csvim` for a tenant decides, once:
+
+- **A target table of any of its files already holds rows:** the whole `.csvim` is skipped for that tenant - nothing is inserted into any of its tables, one `SKIPPED` line is logged with the reason (the artefact is not `FAILED`) - and it stays skipped on every later synchronization of that tenant, even when the `.csvim` or its CSV files change.
+- **Every target table is empty:** the `.csvim` is imported as usual. From then on the rows are the tenant's own data, and later changes are imported create-if-absent as for any `.csvim`.
+
+The decision is recorded per tenant before the import starts, so retrying a failed import is not mistaken for a tenant that holds data. The only value is `emptyTables`; any other is refused when the `.csvim` is parsed. Absent, the `.csvim` is imported into every tenant, as before.
+
 ## Reconciliation
 
 On CREATE / UPDATE the synchronizer loads each referenced CSV into the target table. Re-imports use `keys` to decide insert vs update. DELETE removes the imported rows when the artefact is deleted.
