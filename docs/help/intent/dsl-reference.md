@@ -3961,6 +3961,27 @@ schedules:
     notify: { to: ops@example.com, subject: "Application {id} has been provisioning for over 30 minutes" }
 ```
 
+### batch - bound one tick
+
+A schedule's tick handles every row its `where` selects, on one scheduler thread and for every tenant. When the selection grows with the data (a dunning run, recurring documents), declare `batch:` so the length of a tick is bounded by it, not by the data:
+
+```yaml
+schedules:
+  - name: overdue-reminders
+    cron: "0 0 8 ? * MON"
+    entity: Invoice
+    batch: 200                       # at most 200 rows a tick
+    where:
+      - { field: dueDate, op: lt, value: CURRENT_DATE }
+    generate:
+      to: Reminder
+      unique: [Invoice, Level]       # a row met again is a no-op
+      map: { Invoice: id }
+    notify: { to: "{customer.email}", subject: "Reminder for invoice {number}", attach: print }
+```
+
+A tick handles at most `batch` rows in ascending key order. The generated job leaves the last key it handled for a second generated job, `<Schedule>ContinueJob`, which runs every minute in every tenant and handles the next batch after that key until a tick selects fewer rows than `batch`. The rows handled stay selected (an overdue invoice is still overdue), which is why the continuation resumes after a key. The `cron` tick always starts a new pass at the first key, so declare a `generate.unique:` key: it makes a row met again a no-op. The position of a pass is kept in the tenant's database (one row per schedule in `DIRIGIBLE_SCHEDULE_CURSORS`), so a restart in the middle of a pass resumes it after the last key handled, and every instance continues the same pass: a tick locks that row while it handles its batch, so two instances never handle the same batch. A tick interrupted inside a batch handles that batch again on the next one. `batch` must be a positive integer and cannot be combined with `delegate` (a delegate pages itself). A schedule without `batch:` generates exactly as before.
+
 ### children - which rows, and a refused child (`where` / `onRefused: skip`)
 
 A scheduled `generate` can fan out `children` (one per matching row of a `forEach: { entity, match }`
