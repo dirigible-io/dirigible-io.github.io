@@ -678,6 +678,11 @@ drafting stays unconstrained and a failing transition aborts with the authored m
         message: "Sent Method is E-mail but the customer has no e-mail address" }
 ```
 
+An `agree` check also refuses a change of the agreed property on either related record while a row
+still relies on it. That refusal is the check's own catalog entry in the reader's language, with the
+property as its `field` - also when the related record belongs to another module, whose repository
+asks this module's `TargetAgreementRule` contribution.
+
 ## checks: kind: compare - two values of one row
 
 `compare` relates two of the record's own fields, read as `field <op> than`, where `op` is `ge`,
@@ -1573,6 +1578,10 @@ the document page, with their line items, Print button and inline process tasks.
 record is *created*; the list or document page is how it is worked with afterwards, and an author
 needs both. The personal (My) surface mirrors the calendar - `/my/<Entity>` is the calendar,
 `/my/<Entity>/list` the list.
+
+A slot booking's start is held to the window on every write. A start off the window is **HTTP 400**,
+and a start another row already holds is **HTTP 409**, naming the start field as `field` so the
+editor marks it. Both are in the reader's language.
 
 ### A document's line items on a calendar
 
@@ -2907,6 +2916,11 @@ transitions:
 When the entity declares a [`lifecycle`](#lifecycle-the-legal-status-graph), a transition is
 presentation over its edges: its `from`/`setStatus` pair must be one of them, and the graph is what
 every OTHER writer is held to as well.
+
+A record the `when:` guard refuses is answered **HTTP 409** with the action and the record, in the
+reader's language ("Void is not possible for this Invoice in its current state", key
+`actionGuardNotMet`) - never with the guard's expression, which the person who clicked did not
+write. The expression is logged with the record's id.
 
 The `notify:` block is the same shape a notification or a schedule uses: `attach: print` mails the
 record's own rendered document, and `attach: { report, bind }` a report render scoped to it - see
