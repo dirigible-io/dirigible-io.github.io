@@ -751,6 +751,8 @@ Every record is read and converted first, and the `duplicateKey` is checked agai
 A file that is not valid in the declared encoding is refused - a windows-1251 statement uploaded to an import declaring UTF-8 is rejected, never stored with its Cyrillic garbled. A number using a separator the `csv:` rules do not declare is refused rather than guessed: with `decimal: ","` and no `grouping`, `1.234` is ambiguous and rejects the file.
 :::
 
+**Every refusal reads in the user's language.** A refused upload answers in the language of the request, with the translation key (`messageKey`) and its values (`messageParams`) beside the text, the way every other refusal of the application does: first that nothing was saved, then why, in words the person can act on - the record by its position in the file, a column by its name, the value as the file holds it and what is expected, a duplicate's key fields by their labels: `The file was not imported - nothing was saved. Record 3: [1.234] is not a number with decimal separator [,] and no grouping separator.` Fix the file and upload it again. A failure that is not the file's - the database refusing the save, a matching hook failing - is reported in general terms, and its own text goes to the log only.
+
 **The import ledger.** Every attempt - imported, refused as a duplicate, rejected - is recorded in a sibling `<TABLE>_IMPORTS` table of the entity: the import's name, the file's name and SHA-256 checksum, how many records it saved, the status and the reason, who imported it and when. The schema generates it for every entity an import writes into.
 
 **After the import - matching rules.** Matching statement lines to invoices is logic, not intent, so it is a hook: every `@Component` implementing `<Name>Import.Hook` is called with the import's outcome and its saved rows once they are committed. A failing hook is logged and reported as a warning in the answer; it does not undo the import.
@@ -891,8 +893,10 @@ it, any signed-in user may.
 
 ::: warning Nothing is written approximately
 A value wider than its field, a character the encoding cannot represent, or one XML does not allow fails the
-run: it is recorded `FAILED` with the reason and the download answers 422. A missing or unreadable parameter
-is refused with 400 and records nothing.
+run: it is recorded `FAILED` with the reason and the download answers 409 - the data refuses the run, so fix
+it and run the export again. A missing or unreadable parameter is refused with 400 and records nothing. Both
+refusals read in the language of the request, with their `messageKey`, naming the record by its position in
+the file and the field by its name, and the ledger keeps the reason as that request read it.
 :::
 
 The signed submission of the file to an authority (`submit:`) is planned and refused for now. Hops into
