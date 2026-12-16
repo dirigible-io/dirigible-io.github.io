@@ -119,6 +119,16 @@ The template binds against data supplied by a generated **print feeder** - a sma
 
 The feeder walks the document master's whole reachable to-one graph (two hops within the same model, one hop into a referenced module) and is regenerated with the application, so the generated Java is an exact, auditable record of everything a print receives. Because it loads through the repositories and is called by the browser as the signed-in user, it inherits the multilingual translation overlay and the caller's authorization and tenant - no server-side data fetching or credential forwarding. The overlay resolves in the **render language**, not the UI locale: the Print flow pins the feeder call's `Accept-Language` to the language chosen for the render, so a Bulgarian template never comes back over English values. Date and timestamp fields are supplied as ISO strings; numbers are left raw so the template's money formatting applies.
 
+### Which text a relation prints
+
+The `document.<Relation>` placeholder and a relation column in the items table print the target of a to-one relation by its **label** - the same text the generated views show it by (the picker, the list column, the filters). It is, in this order: the target's `label:` expression (its stored `Name`); else its `name` field; else its `function: DocumentTitle` field; else its first string field that is not a `text` field. Where the target has neither a `label:` nor a `name` field, the first entry of the relation's `show:` that is a field of the target comes before the last two steps. A field that is `sensitive` or limited by `visibleTo` is never used for the last two steps: a printed document is read by people it is withheld from, so a target whose only string field is such a field counts as having no label (the views keep showing it as before). The lookup a prompt offers for a to-one input follows the same chain, `show:` included; a task's subject is not widened and still names a record only by its `label:`, `name` or `function: DocumentTitle` field.
+
+A `Book` with only a `title` and a `blurb` paragraph is therefore printed by its `title`, both as a header relation and as a column of a line made of nothing but relations. The generated print feeder puts that text under `__label`, and the scaffold uses the same rule to decide which relations get a placeholder and a column.
+
+A target that resolves no label at all (only a key and numbers, or only restricted strings) is not printed by its key: the relation is left out of the generated template, and Generate returns a **warning** in `warnings` naming the document, the relation and the remedy - give the target a `name` field, a `label:` expression, a field with `function: DocumentTitle`, or a string field. What the views show does not change: they still fall back to the key. A relation to an entity of another model keeps the convention of the model that owns it.
+
+The standard template is written only where none exists: a project generated earlier gets the new column only by deleting or editing its print template.
+
 ## The `doc/` folder and CMS seeding
 
 Everything under a project's **`doc/` folder** is seeded into the CMS on publish, mirroring the path it has under `doc/`:
