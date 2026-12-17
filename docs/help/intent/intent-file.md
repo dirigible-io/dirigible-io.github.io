@@ -208,6 +208,14 @@ Relation kinds: `oneToMany`, `manyToOne`, `oneToOne`, `manyToMany`. The FK lives
 
 Composition is **opt-in** - this matches the Dirigible convention where most required FKs are plain associations and composition is explicit.
 
+**A to-one relation's column is indexed.** A relation is never a `FOREIGN KEY` constraint in the database - referential integrity is checked by the generated repository - so the platform creates a plain index `IDX_<TABLE>_<COLUMN>` on the column of every to-one relation instead. Without it every read of "the rows of this parent" (a master's lines, a roll-up and its capacity guard, a `whenTargetDeleted` count, a schedule's `forEach ... match`) scans the child table. There is nothing to declare:
+
+- a new table is created with the index, and a table that already exists gets it on the first start after the upgrade, in every tenant, with no regeneration and no republish. On a large table that one statement is a plain `CREATE INDEX`: it holds writes to the table while the index is built, once per table and tenant;
+- a column that already leads an index is left as it is: a `unique` relation, a composite `unique:` key that starts with the relation, or an index you created by hand, under any name;
+- **an index is never dropped by a publish.** One you created by hand stays, and so does the index of a relation the model no longer declares. A unique key the model no longer declares is still removed, as before;
+- a name longer than 63 characters (PostgreSQL's limit) is cut and ended with a short digest, the same on every run;
+- an index the database refuses is logged as a warning and attempted again on a later pass; it never fails the table. A database without plain indexes (Snowflake, MongoDB) skips the step.
+
 ### Setting entities
 
 ```yaml
