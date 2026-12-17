@@ -3483,8 +3483,8 @@ register's rows dated before the window's From date, and opening + period = clos
 row. `correspondence:` and `cashAccounts:` are not combinable with a union.
 
 An account card (`kind: ledger`) may read the same union. `account:` names a to-one column every member
-passes through, and every member needs a primary key. Mark the register member `opening: true` (its date must
-be `startOfYear(<field>)`): its rows are in the opening row of a window that starts on or after their date.
+passes through, and every member needs a primary key. Mark the register member `opening: true` (the same key as for a
+balance union, with the same `startOfYear(<field>)` date): its rows are in the opening row of a window that starts on or after their date.
 The card is ordered by date, then the register's rows, then the other members in the order they are declared,
 then each member's document and primary key, and its running balance is continuous across the members, so the
 card opens with the same figure as the trial balance. A `startOfYear` member that is not marked `opening: true`
