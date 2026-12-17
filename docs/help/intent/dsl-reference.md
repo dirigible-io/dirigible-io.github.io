@@ -3473,6 +3473,30 @@ reports:
 In `filter:`, reference relations via `relation.field` (translated to a JOIN); a bare relation
 name passes into the SQL untranslated.
 
+#### An opening-balance register - `union:` under `kind: balance`
+
+A `union:` under `kind: balance` or `kind: statement` reads the posted lines and the register as one
+ledger. Each member maps `date:` (required on every member), `debit:` and `credit:` - each a numeric
+field, or numeric fields joined by `+` and `-` - instead of `amount:`, and passes the report's
+dimensions through as `columns:` entries. The report's own `date`, `debit` and `credit` are the
+union's columns and are left out. A member's `date:` may be `startOfYear(<field>)`, where the field
+is an integer: the row is dated the first day of that year. The opening columns then hold the
+register's rows dated before the window's From date, and opening + period = closing holds for every
+row. `kind: ledger`, `correspondence:` and `cashAccounts:` are not combinable with a union.
+
+```yaml
+reports:
+  - name: TrialBalance
+    kind: balance
+    union:
+      - { source: JournalEntryItem, date: journalEntry.entryDate, debit: debit, credit: credit,
+          columns: { account: account } }
+      - { source: OpeningBalance, date: "startOfYear(year)", debit: debit, credit: credit,
+          columns: { account: account } }
+    dimensions: [account.code]
+```
+
+
 ### parameters - user-set inputs
 
 A report is often read for a period, a threshold or a name the reader chooses. `filter:` cannot do
