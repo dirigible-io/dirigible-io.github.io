@@ -3480,7 +3480,27 @@ dimensions through as `columns:` entries. The report's own `date`, `debit` and `
 union's columns and are left out. A member's `date:` may be `startOfYear(<field>)`, where the field
 is an integer: the row is dated the first day of that year. The opening columns then hold the
 register's rows dated before the window's From date, and opening + period = closing holds for every
-row. `kind: ledger`, `correspondence:` and `cashAccounts:` are not combinable with a union.
+row. `correspondence:` and `cashAccounts:` are not combinable with a union.
+
+An account card (`kind: ledger`) may read the same union. `account:` names a to-one column every member
+passes through, and every member needs a primary key. Mark the register member `opening: true` (its date must
+be `startOfYear(<field>)`): its rows are in the opening row of a window that starts on or after their date.
+The card is ordered by date, then the register's rows, then the other members in the order they are declared,
+then each member's document and primary key, and its running balance is continuous across the members, so the
+card opens with the same figure as the trial balance. A `startOfYear` member that is not marked `opening: true`
+is an ordinary dated line.
+
+```yaml
+reports:
+  - name: AccountCard
+    kind: ledger
+    union:
+      - { source: JournalEntryItem, date: journalEntry.entryDate, debit: debit, credit: credit,
+          columns: { account: account } }
+      - { source: OpeningBalance, date: "startOfYear(year)", opening: true, debit: debit, credit: credit,
+          columns: { account: account } }
+    account: account
+```
 
 ```yaml
 reports:
