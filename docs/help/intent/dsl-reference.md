@@ -209,6 +209,53 @@ migrations - keeps the UUID it carries.
 A header-mediated `dependsOn` copies once, when a NEW line is opened - an existing line is never
 re-copied, so changing the header later leaves already-entered lines untouched.
 
+## follows on a relation - a to-one that follows a lookup
+
+An account `5081` belongs under `508`, which belongs under `50`; its category is named by its first
+digit; it takes its parent's settlement class unless told otherwise. `dependsOn` cannot say that: it
+copies from a record the user has already picked, and on a relation it is the filter cascade (the
+option list narrows, so the user can no longer pick another record). A `calculatedActionOnCreate`
+fills the relation once, on the server, and the form shows it empty until the record is reopened.
+`follows:` on a to-one relation finds the record from what the user types:
+
+```yaml
+- name: Account
+  fields:
+    - { name: number, type: string, length: 20 }
+  relations:
+    - { name: Parent,          kind: manyToOne, to: Account,         follows: "longestPrefix(number)" }
+    - { name: Category,        kind: manyToOne, to: Category,        follows: "lookup(id, substring(number, 1, 1))" }
+    - { name: SettlementClass, kind: manyToOne, to: SettlementClass, follows: "Parent.SettlementClass" }
+```
+
+- `longestPrefix(<text field>[, <target field>])` - the target whose field (the one named like the
+  text field, unless a second operand names another) holds the longest PROPER prefix of the text, so
+  a row never follows itself.
+- `lookup(<target field>, <text field>)` or `lookup(<target field>, substring(<text field>, <from>,
+  <length>))` - the one target whose string or integer field equals the text, or the part of it that
+  starts at the 1-based `<from>`. None or several is no match: the server never picks one of several.
+- `<to-one>.<to-one>` - the record another to-one of the entity points at, through a to-one of that
+  record. It keeps the whole option list, unlike a `dependsOn` filter.
+
+**In the form** (the entity form and the document header) the record is selected in the picker as
+soon as the text is known and moves when it changes, before save. A record the user picks stays;
+emptying the relation makes it follow again on the next change. Opening a stored record, a relation
+equal to the computed one still follows and any other is the user's own.
+
+**On the server** the generated repository fills the relation only when it arrives empty: a REST
+create (or a `generates:` create-from) without `Parent` stores the found record, one with `Parent`
+keeps it, and an update that leaves it out keeps the stored one - so a following relation cannot be
+cleared, it follows again. The lookups by text run first, so `SettlementClass` above reads the
+parent just found. No match leaves the relation as it is.
+
+`follows:` is refused at parse time on anything but a same-model `manyToOne` / `oneToOne`, with an
+expression other than the three shapes, with operands of the wrong type (the text field must be a
+string; `longestPrefix` compares a string field, `lookup` a string or integer one), with a path that
+does not end at the relation's own target, and on a relation the user cannot pick: cross-model,
+`function: EntityStatus`, `composition`, `readOnly`, `personal`, `partner`, `owner`, a calculated
+action, `dependsOn`, `fixedAfterCreate`, `fixedWhenReferenced`, `init` and a `subset`. The personal
+and partner forms do not preview it; the server fills it on their save.
+
 ## pickable - which target rows a picker offers
 
 A to-one's dropdown used to render every target row the same way, and most rules about WHICH row
