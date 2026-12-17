@@ -74,6 +74,8 @@ complete worked example.
 | [`outbound`](#outbound-departures-to-another-system) | a record emitted on a queue or a topic when an event fires |
 | [`exports`](/help/intent/glue#exports-a-file-in-an-exacting-format-over-a-query) | a fixed-width, delimited or XML file over an entity or a report, every run recorded on a ledger |
 | [`permissions`](#permissions-roles-and-access-gates) | roles, and the access gates the generated app enforces |
+| [`tools`](#tools-what-the-application-offers-to-assistants) | the tools the application offers to an AI assistant at its Model Context Protocol endpoint: a read, a search, a report or a hand-written endpoint, each with a description for the model |
+| [`tools: false`](#keeping-a-field-out-of-every-tool-tools-false) | on a field or a to-one relation: it never leaves the application through a tool |
 | [Planned](#planned-recognised-but-not-yet-implemented) | recognised, not yet implemented |
 
 ## entities
@@ -4406,6 +4408,111 @@ project's own generation recipes name.
 write. Hand-written constraints - a custom action's URL, a non-CRUD gate - belong under `custom/`,
 which the scrub never touches.
 :::
+
+## tools - what the application offers to assistants
+
+An AI assistant (Claude, or any client of the Model Context Protocol) connects to a published
+application at `/services/mcp/<project>` and works with it through **tools**: named operations, each
+with a description the assistant's model reads to decide when to call it. `tools:` declares the ones
+the application offers. Nothing is offered without it, so an application exposes a short list of
+task-shaped tools instead of its whole generated API.
+
+```yaml
+entities:
+  - name: Customer
+    fields:
+      - { name: id,        type: integer, primaryKey: true, generated: true }
+      - { name: name,      type: string, required: true }
+      - { name: city,      type: string }
+      - { name: taxNumber, type: string, tools: false }
+    relations:
+      - { name: country, kind: manyToOne, to: Country }
+
+reports:
+  - { name: CustomersByCity, source: Customer, dimensions: [city], measures: ["count(*)"] }
+
+tools:
+  - name: customer
+    description: Reads one customer by its id.
+    read: Customer
+  - name: find_customers
+    description: Finds customers by their city, their country or a part of their name.
+    search: Customer
+    by: [city, country]
+    text: [name]
+    fields: [name, city, country]
+  - name: customers_by_city
+    description: How many customers each city has.
+    report: CustomersByCity
+  - name: top_customers
+    description: The customers worth a call this week.
+    endpoint: custom.tools.TopCustomers
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | required. Lower snake case (`find_customers`), at most 64 characters, unique in the intent |
+| `description` | required. What the tool answers and when to use it, written for the model that chooses it |
+| `read` | an entity of this intent: the tool answers one record by its `id` |
+| `search` | an entity of this intent: the tool answers a page of its records |
+| `report` | a report of this intent: the tool answers its rows, the report's parameters as arguments |
+| `endpoint` | a class under `custom.` that answers the tool, scaffolded once |
+| `by` | on a `search`: fields and to-one relations a caller may narrow by, each an optional exact-match argument |
+| `text` | on a `search`: `string` / `text` fields the `query` argument is looked for in, whatever its case |
+| `fields` | on a `read` or a `search`: the fields and to-one relations a record is answered with. Absent, every one not kept out of tools |
+
+A tool declares exactly one of `read`, `search`, `report` and `endpoint`.
+
+**What is generated.** A `read` and a `search` become read operations of the entity's own generated
+controller (`.../<Entity>Controller/tools/<name>/{id}` and `.../tools/<name>`), a `report` tool one of
+the report's controller. Each answers a typed result, so the assistant is told the shape of the
+answer, and a list is answered as `{ "items": [...] }`. Arguments and result properties carry the
+generated property names (`City`, `Country`). A search and a report answer 50 rows unless the caller
+asks for more (`limit`, 200 at most) and take an `offset` for the next page. A to-one relation is
+answered as the id of the record it points at.
+
+**Who may use a tool.** A tool is governed by the read permission of what it reads: the roles of the
+entity's or the report's read gate (see [`permissions`](#permissions-roles-and-access-gates)). A
+person without them is neither shown the tool in the list nor answered when calling it by name, and
+a [`visibleTo`](#visibleto-role-scoped-fields) field is withheld inside a tool as it is in
+the REST API. There is no permission token for a tool.
+
+**A tool only reads.** `action: <name>` is refused at parse, whether it names a declared action,
+transition or create-from or not: a tool that changes data is not generated.
+
+**`endpoint`.** The class is scaffolded once under `custom/` as a controller with one read
+operation carrying the tool's name and description, and is yours from then on: declare its
+arguments as query parameters, answer a record, and name the roles that may call it with `@Roles`.
+Use it when the answer needs logic the model does not express. One tool per class.
+
+::: warning The assistant is shown what the class says
+Generate never rewrites a class under `custom/`, and the Model Context Protocol endpoint lists a tool
+from the `@Tool` annotation of the code. So a `name` or a `description` changed only in the intent
+does not reach an assistant. Generate tells you when the two differ: a warning names the tool, the
+class and both descriptions (or says that the class declares no tool of that name). Change the
+`@Tool` in the class to match.
+:::
+
+Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
+`description`, none or more than one of the four kinds, an unknown entity or report, an entity of
+another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
+endpoint tool, an unknown member, a `text` member that is not a `string` or `text` field, a subset
+relation in `by`, and an `endpoint` outside `custom.`.
+
+### Keeping a field out of every tool - `tools: false`
+
+A field or a to-one relation that must never leave the application through an assistant (a tax
+number, a birth date, a salary) is declared `tools: false`:
+
+```yaml
+fields:
+  - { name: taxNumber, type: string, tools: false }
+```
+
+It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists. It
+cannot be named in `by`, `text` or `fields`, and a report that reads it (as a dimension, a measure,
+a filter or a parameter) cannot be offered as a tool. The application's own pages and REST API are
+unchanged by it. The primary key cannot be kept out.
 
 ## Print, tests and the shell (generated automatically)
 
