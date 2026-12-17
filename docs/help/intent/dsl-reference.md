@@ -2198,6 +2198,18 @@ actions:
     page: /services/web/myapp/custom/portal.html
 ```
 
+**Every text of an action's dialog is translated (dirigible #9495).** A `call:` action's `confirm`,
+`description`, `submit` and `success`, each prompt input's caption and `help`, and its options'
+captions and help lines are written into the module's en-US catalog under
+`actionTexts.<action>` - `confirm`, `description`, `submit`, `success`, `label.<input>`,
+`help.<input>`, `options.<input>.<value>`, `optionHelp.<input>.<value>` - beside a create-from's
+(`description`, `submit`, `help.<input>`), and the shell reads them in the user's language before
+the dialog opens. A `bg-BG` catalog translates them under the same keys; `{property}` placeholders
+stay in the translation and are filled from the record afterwards. The same holds for a field's
+`description:` - the help line under the field in the form, the catalog's `t.<COLUMN>_description`,
+shown as text - and for the module's own `title` and `description`, which the application's header
+shows (`t.appTitle`, `t.appDescription`).
+
 ## generates - create-from
 
 ```yaml
