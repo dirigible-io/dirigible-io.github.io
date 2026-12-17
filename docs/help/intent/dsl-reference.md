@@ -3609,6 +3609,29 @@ its column blocks, its comparative prior-year column on paper - stays a hand-aut
 deliberate: the model expresses the mapping, a document designer expresses the form.
 :::
 
+#### An opening register member - `opening: true`
+
+A member of an opening-balance register (a union member whose `date:` is `startOfYear(<field>)`) may
+declare `opening: true`. The member's rows are then dated the first day of their year and open that
+year's books: a window whose From date is that day reads them in its **opening** columns, not as
+period turnover, so the year-to-date window an accountant runs from 1 January shows the year's opening
+balances where they belong. Every other window is unchanged - a window of the previous year never
+reaches the rows, and a window that starts earlier and spans the date counts them once, as period.
+Opening + period = closing holds for every row. Without the flag a row dated on the From date is a
+period row.
+
+```yaml
+reports:
+  - name: TrialBalance
+    kind: balance
+    union:
+      - { source: JournalEntryItem, date: journalEntry.entryDate, debit: debit, credit: credit,
+          columns: { account: account } }
+      - { source: OpeningBalance, date: "startOfYear(year)", opening: true, debit: debit, credit: credit,
+          columns: { account: account } }
+    dimensions: [account.code]
+```
+
 ### scope - which lifecycle rows an aggregate counts
 
 An aggregation over an entity that carries a lifecycle (a `function: EntityStatus` relation) is
