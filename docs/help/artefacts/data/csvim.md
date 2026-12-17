@@ -97,6 +97,20 @@ A demo seed carries fixed ids and imports create-if-absent, so a demo child row 
 
 The decision is recorded per tenant before the import starts, so retrying a failed import is not mistaken for a tenant that holds data. The only value is `emptyTables`; any other is refused when the `.csvim` is parsed. Absent, the `.csvim` is imported into every tenant, as before.
 
+### Tables of another `.csvim`: `alsoEmpty`
+
+The check covers only the tables of the `.csvim`'s own files. A child demo `.csvim` (for example invoices) whose own tables are empty would still be imported although its parent `.csvim` (customers, in another module) was skipped because the tenant has its own customers - the invoices would point at customers that do not exist. List the parent tables beside `importInto`:
+
+```json
+{
+  "importInto": "emptyTables",
+  "alsoEmpty": ["CUSTOMERS_CUSTOMER"],
+  "files": [ ... ]
+}
+```
+
+The `.csvim` is then imported for a tenant only when its own tables **and** every listed table are empty in that tenant's schema; otherwise it is skipped for the tenant, with the same once-and-for-all decision. Each tenant is checked in its own schema, and a table name is written as in the `table` of a file entry. A listed table is looked up in the schema of the `.csvim`'s first file; a table that does not exist fails the check with its name and the `.csvim` is retried, it never counts as empty. `alsoEmpty` is read only together with `importInto`; without it the `.csvim` is refused when parsed.
+
 ## Reconciliation
 
 On CREATE / UPDATE the synchronizer loads each referenced CSV into the target table. Re-imports use `keys` to decide insert vs update. DELETE removes the imported rows when the artefact is deleted.
