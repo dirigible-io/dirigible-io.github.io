@@ -4485,6 +4485,14 @@ operation carrying the tool's name and description, and is yours from then on: d
 arguments as query parameters, answer a record, and name the roles that may call it with `@Roles`.
 Use it when the answer needs logic the model does not express. One tool per class.
 
+::: warning The assistant is shown what the class says
+Generate never rewrites a class under `custom/`, and the Model Context Protocol endpoint lists a tool
+from the `@Tool` annotation of the code. So a `name` or a `description` changed only in the intent
+does not reach an assistant. Generate tells you when the two differ: a warning names the tool, the
+class and both descriptions (or says that the class declares no tool of that name). Change the
+`@Tool` in the class to match.
+:::
+
 Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
 `description`, none or more than one of the four kinds, an unknown entity or report, an entity of
 another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
