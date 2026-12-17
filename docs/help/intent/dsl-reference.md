@@ -890,13 +890,26 @@ written.
 
 ```json
 { "errorType": "ConfirmationRequired",
-  "warnings": [ { "code": "Customer.duplicate.0", "message": "A customer with this name already exists: Acme Ltd" } ] }
+  "warnings": [ { "code": "Customer_duplicate_name", "message": "A customer with this name already exists: Acme Ltd" } ] }
 ```
 
 The caller repeats the same request with the codes in the `X-Confirm-Warnings` header
 (comma-separated); a confirmation covers only the codes it names, so a warning that appears only on
 the repeat is asked again. The generated forms turn the 428 into one confirm dialog and the repeat.
 A process step or a job writes on nobody's behalf and is never stopped by a warning.
+
+**A check keeps its name when the checks around it change (dirigible #9492).** A check's message is
+translated under `checks.<Entity>_<name>` and its warning confirmed by `<Entity>_<name>`, where the
+name is its `id:` if it has one, else what the check is about: `compare_<field>_<op>`,
+`itemsCompare_<field>_<op>`, `requiredWhen_<field>`, `exactlyOne_<fields>`, `duplicate_<fields>`,
+`agree_<relations>_<onProperty>`, `exists_<entity>` / `notExists_<entity>`,
+`itemsSumEqual_<over>`. Adding, removing or reordering the entity's checks leaves those names alone.
+A check that names nothing (`forbidWhen`, `itemsMin`, ...) or that is about the same thing as
+another check keeps its position - `checks.<Entity>_<kind>_<index>`, code
+`<Entity>.<kind>.<index>` - so give it an `id:` once its message is translated or its warning is
+confirmed by code. The next Generate of a module translated under the earlier positional keys moves
+each translation to its check's new key where the en-US text tells which check it belongs to, and
+lists the rest in the Problems view.
 
 ## checks: kind: guard - precondition over an aggregate
 
