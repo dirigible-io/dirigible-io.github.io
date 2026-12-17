@@ -1574,6 +1574,18 @@ record is *created*; the list or document page is how it is worked with afterwar
 needs both. The personal (My) surface mirrors the calendar - `/my/<Entity>` is the calendar,
 `/my/<Entity>/list` the list.
 
+### What the slot window refuses
+
+The `slots:` window (`start`, `open`, `close`, `step`, `disabledDays`, `resource`) is enforced on
+every user write, not only drawn by the picker: a start on a disabled weekday, outside the opening
+hours or off the step grid is a 400, and a start another record already holds (for the same
+`resource:` value) is a 409 naming the start field. Each refusal names the entity, and the resource,
+by its label in the reader's language - "This Appointment slot is already booked for this
+Physician" for a relation `Employee` labelled `Physician`. The sentences are the platform's shared
+`checks.slotsClosed`, `slotsHours`, `slotsGrid`, `slotsBooked` and `slotsBookedFor`, translated in
+every shipped language; a module overrides any of them under its own `checks.<key>` (dirigible
+#8097, #9491).
+
 ### A document's line items on a calendar
 
 When the entity declaring `view: calendar` is a document's **line-items** child, the document's items
@@ -3148,6 +3160,15 @@ Only a negative amount taken out is checked; taking out a payment lowers the sum
 through, and a child deleted together with its parent is never refused. The parent the row leaves is
 locked from the check to the commit, as the one a row enters is. A capacity gated by `guardAt:` is
 checked only when a child enters its status, not on a removal (dirigible #8965).
+
+**A total its column cannot hold is refused, and nothing is stored.** A child amount that fits its
+own column can still take the parent's total past the bound of the parent's `DECIMAL(p, s)` column
+(a document line resumming its header, or a `sum` roll-up). The child is refused with a 400 before
+anything is stored, naming the field by its label in the reader's language, the total it would
+become and the largest value the column holds - "'Net' would become 12000.00, more than the 9999.99
+it can hold", in Bulgarian "Полето „Нето“ би станало 12000.00 - повече от 9999.99, колкото може да
+побере". The sentence is the platform's shared `checks.fieldOverflow`, translated in every shipped
+language; a module overrides it under its own `checks.fieldOverflow` (dirigible #8096, #9491).
 
 ### A roll-up over a file child
 
