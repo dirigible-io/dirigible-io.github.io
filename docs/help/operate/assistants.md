@@ -143,6 +143,15 @@ Zero or less means no limit. A call over a limit is refused with a sentence the 
 in the person's language. Each instance counts its own calls, so behind a load balancer the limits
 apply per instance.
 
+**Grouped numbers.** A tool that counts, sums and averages records
+([`aggregate`](/help/intent/dsl-reference#aggregate-counts-sums-and-averages-by-what-the-call-chooses))
+has two limits of its own:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | the fewest records a group is answered with, so a number cannot be read as one person's value. A smaller group is left out and the answer says so. An application may set another minimum for one tool |
+| `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | the most groups one call is answered with |
+
 ## What leaves the deployment
 
 An assistant is a program outside the deployment, usually backed by a language model its vendor runs.
@@ -162,6 +171,8 @@ not the deployment's. Decide on that before you turn access on.
   tool only reads;
 - a field or a relation declared `tools: false` in the intent, and a field the person's role may not
   read;
+- a group of fewer records than the minimum, from a tool that answers grouped numbers: it is left
+  out of the answer, so a count or a sum is not one person's value;
 - the person's password, when the assistant connects through the sign-in. The assistant holds tokens
   for one address; the deployment stores only their hashes;
 - the record of calls. It stays in the deployment and holds no content.
@@ -197,6 +208,8 @@ assistant and send nothing to a model themselves.
 | `DIRIGIBLE_MCP_CALLS_PER_PERSON_PER_MINUTE` | `60` | see [limits](#connections-calls-and-limits) |
 | `DIRIGIBLE_MCP_CALLS_PER_TENANT_PER_MINUTE` | `600` | see [limits](#connections-calls-and-limits) |
 | `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | see [limits](#connections-calls-and-limits) |
 | `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | how many days the record of calls is kept |
 
 The switch and the roles of a tenant are not variables: they are set in Settings > Assistants and

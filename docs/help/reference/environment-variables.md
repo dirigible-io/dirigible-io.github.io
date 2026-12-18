@@ -223,6 +223,8 @@ See [Sharing a document through a link](/help/intent/sharing).
 | `DIRIGIBLE_MCP_CALLS_PER_TENANT_PER_MINUTE` | `600` | Tool calls all the people of one tenant may make within a minute. Zero or less: no limit. |
 | `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | The largest result, in bytes, a tool call hands to an assistant. Zero or less: no limit. |
 | `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | How many days the record of tool calls is kept. |
+| `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | The fewest records a group of an aggregating tool is answered with. A smaller group is left out of the answer. A tool's own `minGroup` takes precedence. |
+| `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | The most groups one call of an aggregating tool is answered with. |
 
 Assistant access itself is switched per tenant in Settings > Assistants, not by a variable. See [Connecting an AI assistant](/help/operate/assistants).
 
