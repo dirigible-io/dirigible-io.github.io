@@ -84,7 +84,23 @@ tools:
 ```
 
 A `read`, a `search` and a `report` tool become operations of the entity's or the report's generated
-controller, governed by the read permission of what they read. An `endpoint` tool is a class under
+controller, governed by the read permission of what they read. A fifth kind, `aggregate` (not in the
+sample), answers analytic questions over an entity without a report per question:
+
+```yaml
+tools:
+  - name: ticket_numbers
+    description: Counts tickets by the month they were opened, by status, customer or priority.
+    aggregate: Ticket
+    dimensions: [openedOn, status, customer, priority]
+    date: openedOn
+```
+
+An assistant asked "how many tickets were opened each month this year?" calls it once with
+`groupBy: OpenedOn`, `from: 2026-01-01`, and the database does the counting. A group of fewer than
+five records is not answered, so a number is never one person's. The arguments, the measures and
+the minimum are under
+[`aggregate`](/help/intent/dsl-reference#aggregate-counts-sums-and-averages-by-what-the-call-chooses). An `endpoint` tool is a class under
 `custom/` that Generate scaffolds once and never rewrites - the `@Tool` of that class, described
 below, is what an assistant is shown. `tools: false` keeps a field or a to-one relation out of every
 tool, while the application's pages and REST API keep it. The keys, what is generated and what is

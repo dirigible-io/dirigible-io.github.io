@@ -76,6 +76,7 @@ complete worked example.
 | [`permissions`](#permissions-roles-and-access-gates) | roles, and the access gates the generated app enforces |
 | [`tools`](#tools-what-the-application-offers-to-assistants) | the tools the application offers to an AI assistant at its Model Context Protocol endpoint: a read, a search, a report or a hand-written endpoint, each with a description for the model |
 | [`tools: false`](#keeping-a-field-out-of-every-tool-tools-false) | on a field or a to-one relation: it never leaves the application through a tool |
+| [`tools[].aggregate`](#aggregate-counts-sums-and-averages-by-what-the-call-chooses) | a tool that answers an entity's records counted, summed and averaged in the database, grouped by the dimensions the call chooses, never answering a group smaller than a minimum |
 | [Planned](#planned-recognised-but-not-yet-implemented) | recognised, not yet implemented |
 
 ## entities
@@ -4459,13 +4460,14 @@ tools:
 | `description` | required. What the tool answers and when to use it, written for the model that chooses it |
 | `read` | an entity of this intent: the tool answers one record by its `id` |
 | `search` | an entity of this intent: the tool answers a page of its records |
+| `aggregate` | an entity of this intent: the tool answers its records counted, summed and averaged, grouped by what the call chooses. See [aggregate](#aggregate-counts-sums-and-averages-by-what-the-call-chooses) |
 | `report` | a report of this intent: the tool answers its rows, the report's parameters as arguments |
 | `endpoint` | a class under `custom.` that answers the tool, scaffolded once |
 | `by` | on a `search`: fields and to-one relations a caller may narrow by, each an optional exact-match argument |
 | `text` | on a `search`: `string` / `text` fields the `query` argument is looked for in, whatever its case |
 | `fields` | on a `read` or a `search`: the fields and to-one relations a record is answered with. Absent, every one not kept out of tools |
 
-A tool declares exactly one of `read`, `search`, `report` and `endpoint`.
+A tool declares exactly one of `read`, `search`, `aggregate`, `report` and `endpoint`.
 
 **What is generated.** A `read` and a `search` become read operations of the entity's own generated
 controller (`.../<Entity>Controller/tools/<name>/{id}` and `.../tools/<name>`), a `report` tool one of
@@ -4498,10 +4500,97 @@ class and both descriptions (or says that the class declares no tool of that nam
 :::
 
 Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
-`description`, none or more than one of the four kinds, an unknown entity or report, an entity of
+`description`, none or more than one of the kinds, an unknown entity or report, an entity of
 another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
 endpoint tool, an unknown member, a `text` member that is not a `string` or `text` field, a subset
 relation in `by`, and an `endpoint` outside `custom.`.
+
+### aggregate - counts, sums and averages by what the call chooses
+
+A question about many records at once ("revenue by month for the last year", "orders by customer")
+is answered by an `aggregate` tool in one call. The database counts the records of the entity and
+sums and averages the declared measures, and the call chooses what they are grouped by among the
+declared dimensions. Use it instead of a `search` when the answer is a number over many records,
+and instead of a `report` when the grouping is the caller's choice.
+
+```yaml
+tools:
+  - name: sales_analysis
+    description: Counts invoices and sums their totals by month, customer or city, to answer questions about revenue.
+    aggregate: Invoice
+    dimensions: [issuedOn, customer, city]
+    measures: ["sum(total)", "avg(total)"]
+    date: issuedOn
+```
+
+| Key | Meaning |
+| --- | --- |
+| `dimensions` | required. The members of the entity a call may group by: a `date` / `timestamp` field (by period), a to-one relation (a group per target, named by its label), or a `string` / `integer` / `long` / `boolean` / `uuid` / `month` / `week` field (a group per value) |
+| `measures` | `sum(<field>)` and `avg(<field>)` over a numeric field of the entity. The number of records in a group is always answered, so `count(*)` is not declared |
+| `date` | the `date` / `timestamp` field the `from` and `to` arguments narrow the records by. Without it the tool has no window |
+| `minGroup` | the fewest records a group is answered with. Absent, the deployment's `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` (5) |
+| `scope` | on an entity with a lifecycle status: the stage whose records count (`draft`, `live`, `cancelled`, `void`, `all`). Absent, `live`, as for a [report](#scope-which-lifecycle-rows-an-aggregate-counts) |
+
+**The arguments of a call.**
+
+| Argument | Meaning |
+| --- | --- |
+| `groupBy`, `thenBy` | a dimension each, by its generated property name (`IssuedOn`, `Customer`, `City`). Neither: one group of every record |
+| `period` | `DAY`, `WEEK`, `MONTH`, `QUARTER` or `YEAR` for a date dimension, `MONTH` when absent. A week is the ISO week, from Monday. Present only when a dimension is a date |
+| `from`, `to` | the first and the last day of the window (`2026-01-01`), both included. Present only with `date` |
+| `measure` | one of the measures (`SumTotal`, `AvgTotal`): only that one is computed and the groups are ordered by it, the largest first. Absent, every measure the caller may read |
+| `limit` | the number of groups, 100 when absent, `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` (500) at most |
+
+**The answer** is `{ "groups": [...], "smallGroupsLeftOut": false, "moreGroups": false }`. A group
+carries the dimensions it was grouped by, `Count` and the measures:
+
+```json
+{ "groups": [ { "IssuedOn": "2025-12", "Count": 42, "SumTotal": 18250.00, "AvgTotal": 434.52 },
+              { "IssuedOn": "2026-01", "Count": 37, "SumTotal": 16010.50, "AvgTotal": 432.72 } ],
+  "smallGroupsLeftOut": false, "moreGroups": false }
+```
+
+A period is named `2026-03-14`, `2026-W11`, `2026-03`, `2026-Q1` or `2026`, and groups by a period
+come in the order of time. Other groups come the largest first. A to-one relation is grouped by
+the record it points at, so two customers of one name are two groups, each named by the customer's
+label (in the caller's language for a multilingual entity).
+
+**A small group is not answered.** A group of fewer records than the minimum is left out of the
+answer, so a number cannot be read as one person's value, and `smallGroupsLeftOut` says that it
+happened. The answer carries no total and no "others" row that includes them. `minGroup: 1`
+answers every group: use it only for data that is about nobody.
+
+::: warning The minimum bounds one answer
+It does not stop a caller from comparing two answers: two windows, or the total with its breakdown
+(the total minus the answered groups is what the left-out ones hold). A tool over data about people
+declares few dimensions, none finer than the question needs, and keeps the default minimum or a
+larger one.
+:::
+
+**Who may use it.** The read permission of the entity, as for a `search`. A call that groups by,
+narrows by or asks for a measure over a [`visibleTo`](#visibleto-role-scoped-fields) field the
+caller's roles may not see is refused. Without a `measure` argument, the measures the caller may not
+see are left empty. A field or a relation with `tools: false` cannot be a dimension, a measure or
+the `date`.
+
+**Lifecycle.** On an entity with a lifecycle status only the records of the `live` stage are
+counted, so drafts and cancelled documents are not revenue. `scope:` names another stage or `all`.
+A call that groups by the status itself counts every status. When no seed row of the status
+nomenclature carries a `stage:`, every status is counted and Generate warns.
+
+**A timestamp's day.** A `timestamp` is grouped by the day of the stored value, and the window's
+`from` and `to` are the same days, so a record counted in a day's group is in every window that
+includes that day. The day is the server's, UTC in the shipped images, not the caller's.
+
+Refused at parse: no `dimensions`, an unknown or repeated dimension, a `decimal` or `text` field,
+the primary key, a subset or a collection relation, a relation to another model, a `relation.field`
+path, a measure that is not `sum(...)` or `avg(...)` of a numeric field, `count(*)`, a repeated
+measure, a `date` that is not a date or a timestamp, `minGroup` under 1, an unknown `scope` or one on
+an entity without a lifecycle, a member kept out of tools, and `dimensions`, `measures`, `date`,
+`minGroup` or `scope` on another kind of tool.
+
+Not offered: a report as the source (a report keeps its `report` tool, which applies no minimum),
+`min` / `max` and distinct counts, more than two dimensions in one call.
 
 ### Keeping a field out of every tool - `tools: false`
 
