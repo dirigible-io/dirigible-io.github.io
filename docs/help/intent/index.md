@@ -72,6 +72,7 @@ Model-layer files at the project root are owned by the regeneration pass. **Do n
 - [The AI assistant](/help/intent/ai-assistant) - Claude proposes a patch to the intent; you accept or refine.
 - [Generators and generation](/help/intent/generators) - what each generator produces, the regeneration contract, and `.settings`.
 - [Declarative glue](/help/intent/glue) - notifications, schedules, integrations, inbound arrivals, outbound departures, rollups and lifecycle triggers, generated as annotated client-Java.
+- [Tools for AI assistants](/help/develop/assistant-tools) - what an AI assistant may read through the intent's `tools:`, and [connecting one](/help/operate/assistants).
 - [Printing and documents](/help/intent/printing) - the generated `.print` template, the `doc/` CMS-seed folder, the relation-aware print feeder, customization and multi-language.
 
 ## See also

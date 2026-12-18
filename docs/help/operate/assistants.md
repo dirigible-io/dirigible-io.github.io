@@ -1,0 +1,206 @@
+---
+title: Connecting an AI assistant
+description: Turn assistant access on for a tenant, connect an AI assistant to one application or to every application over the Model Context Protocol, and decide what leaves the deployment.
+---
+
+# Connecting an AI assistant
+
+An AI assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can
+work with the applications of a tenant on a person's behalf: it reads what the applications offer as
+**tools**, with that person's roles. The developer decides which tools an application offers (see
+[Tools for AI assistants](/help/develop/assistant-tools)); this page is for the people who run the
+deployment and administer a tenant:
+
+1. [turn assistant access on](#turn-assistant-access-on) for the tenant,
+2. [connect an assistant](#connect-an-assistant) to the address of one application or of every
+   application,
+3. [watch the connections and the calls](#connections-calls-and-limits),
+4. and before all of it, [decide what may leave the deployment](#what-leaves-the-deployment).
+
+## Turn assistant access on
+
+Assistant access is decided per tenant and is **off** until somebody turns it on. While it is off,
+both addresses below answer 404 to every sign-in, as if there were no endpoint, and the assistant
+sign-in is not offered.
+
+1. Open the application shell, `/services/web/application/` (or the Settings of a generated
+   application), as the tenant's `Owner`, an `ADMINISTRATOR` or an `OPERATOR`.
+2. Go to **Settings > Assistants**.
+3. Switch **Assistants may use the applications of this tenant** on.
+4. Optionally fill **Only for these roles**: a person then needs one of these roles to connect an
+   assistant and at every call. Empty means everybody signed in to the tenant.
+
+A person the roles leave out is answered 403, with an error the assistant can explain. The switch
+records who changed it and when.
+
+**Turning access off ends every connection** of an assistant in the tenant: the next call of each is
+refused, and turning access on again does not bring them back - each person connects again.
+
+::: tip Upgrading from 15.51.0
+In 15.51.0 every signed-in person reached the address of an application that offered tools. From 16.0
+the addresses answer 404 until a tenant turns assistant access on, so after an upgrade an owner, an
+administrator or an operator turns it on in Settings > Assistants.
+:::
+
+## Connect an assistant
+
+An assistant connects to one of two addresses of the deployment:
+
+| Address | What the assistant gets |
+| --- | --- |
+| `https://<host>/services/mcp/<project>` | the tools of one application, by the names its developer declared |
+| `https://<host>/services/mcp` | the tools of every published application in one connection, each named `<project>__<name>` |
+
+Prefer the address of one application when the assistant is meant for one task: it sees fewer tools
+and chooses better among them. With subdomain tenants the host is the tenant's own
+(`https://<tenant>.<host>/...`).
+
+In the assistant, add a custom connector or a remote MCP server and give it the address. How that is
+done is the assistant's own feature; the deployment needs nothing else from it.
+
+### Sign in with the deployment's own login
+
+Set
+
+```bash
+DIRIGIBLE_MCP_OAUTH_ENABLED=true
+```
+
+and an assistant needs the address alone. The deployment then answers as the OAuth authorization
+server of its MCP addresses: the assistant discovers it from the address, sends the person's browser
+to the deployment's own sign-in (whatever login profile the deployment runs - `basic`, Keycloak,
+Cognito, ...), and the person is asked on a consent page:
+
+- which assistant asks, by the name it gives and the host its description was read from,
+- which application, or every application, and in which tenant,
+- with a warning when the assistant says it runs on the person's own computer, which cannot be checked.
+
+**Allow** gives the assistant an access token for that one address. The person's password never
+reaches the assistant. What the connection may do is decided at every call:
+
+- it acts with the roles the person holds **at the call**, not at the consent, and never with the
+  platform's own roles `ADMINISTRATOR`, `DEVELOPER` and `OPERATOR`;
+- on an OpenID Connect profile (Keycloak, Cognito) the roles are the ones the platform last saw when
+  the person used it in the browser. Once that is older than `DIRIGIBLE_MCP_OAUTH_ROLES_MAX_AGE_HOURS`
+  (24), the calls are refused and the assistant is asked for a new sign-in;
+- an access token is accepted for `DIRIGIBLE_MCP_OAUTH_ACCESS_TOKEN_MINUTES` (60) and renewed by the
+  assistant for up to `DIRIGIBLE_MCP_OAUTH_REFRESH_TOKEN_DAYS` (30) after its last renewal;
+- a token opens only the address it was issued for: a token for one application does not open
+  another application or the address of every application, and the other way round.
+
+Requirements on the assistant: it identifies itself with a client ID metadata document (an `https`
+address publishing its name and redirect addresses), uses PKCE, and is a public client. The deployment
+offers no dynamic client registration. To read that document the deployment makes one outgoing
+request to the assistant's address: `https` only, never to an address inside its own network, 64 KB at
+most and ten seconds for the exchange.
+
+Behind a proxy that terminates TLS, set `SERVER_FORWARD_HEADERS_STRATEGY=framework`, so the
+addresses the deployment announces are the ones the browser and the assistant use.
+
+Under `TOKEN_GROUPS` one address serves every tenant, and the connection belongs to
+the tenant the person has selected when they allow it. A person with several tenants who has selected
+none is sent to the tenant picker, which continues to the home page, so the request is lost: they select the
+tenant and start the connection from the assistant again.
+
+### Without the assistant sign-in
+
+With `DIRIGIBLE_MCP_OAUTH_ENABLED` off (the default), the addresses accept what the deployment's login
+accepts already: a bearer token of its identity provider (Keycloak, Cognito) or, on the `basic`
+profile, a user name and password. Use it for an assistant that lets you set the `Authorization`
+header, and for testing (see [Try a tool without an assistant](/help/develop/assistant-tools#try-a-tool-without-an-assistant)).
+The assistant then holds a credential of the person, so prefer a token the identity provider issued
+for this use over a password, and never give it the credentials of a person holding `ADMINISTRATOR` or
+`DEVELOPER`: on this path those roles pass every role check.
+
+## Connections, calls and limits
+
+**Settings > Assistants** shows each person, once the assistant sign-in is on and access admits them,
+**Your assistants**: the assistants they connected through the sign-in, the application, when they connected and when it was last used, and **End** to
+disconnect one. The tenant's owner, administrators and operators also see:
+
+- **Connections in this tenant** - everybody's connections, each with **End**;
+- **Record of calls** - every tool call made in the tenant, the newest first, filtered by person and
+  application;
+- the limits in force.
+
+**The record of calls** holds, for every call: when, the person, how they signed in (assistant
+connection, access token, password, session), the assistant and its connection for a sign-in through
+the assistant, the application and the tool, the outcome (answered, failed, unknown tool, too many
+calls, result too large), the size of the result and the duration. **It never holds what the call
+asked or what it answered.** A call that cannot be recorded has its result withheld. Records are kept
+`DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` (90) days, and are deleted with the tenant and when a
+person is forgotten.
+
+**Limits** keep an assistant in a loop from flooding the applications:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DIRIGIBLE_MCP_CALLS_PER_PERSON_PER_MINUTE` | `60` | tool calls one person may make in one tenant within a minute, all their assistants together |
+| `DIRIGIBLE_MCP_CALLS_PER_TENANT_PER_MINUTE` | `600` | tool calls all the people of one tenant may make within a minute |
+| `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | the largest result handed to an assistant, in bytes; a larger one is withheld and the assistant is told to ask for less |
+
+Zero or less means no limit. A call over a limit is refused with a sentence the assistant can pass on,
+in the person's language. Each instance counts its own calls, so behind a load balancer the limits
+apply per instance.
+
+## What leaves the deployment
+
+An assistant is a program outside the deployment, usually backed by a language model its vendor runs.
+Whatever the deployment hands to the assistant is then under the assistant's and its vendor's terms,
+not the deployment's. Decide on that before you turn access on.
+
+**What leaves, to the assistant:**
+
+- the list of tools the person may use: their names, their descriptions and the schemas of their
+  arguments and answers, which name the fields and carry the descriptions the developer wrote;
+- the answer of every call the assistant makes: the records, rows and values the tool returns for
+  that person.
+
+**What does not leave:**
+
+- anything no tool answers. An application offers nothing until its developer declares tools, and a
+  tool only reads;
+- a field or a relation declared `tools: false` in the intent, and a field the person's role may not
+  read;
+- the person's password, when the assistant connects through the sign-in. The assistant holds tokens
+  for one address; the deployment stores only their hashes;
+- the record of calls. It stays in the deployment and holds no content.
+
+**What the deployment fetches:** the client ID metadata document of an assistant connecting through the
+sign-in, from the address the assistant gives. Nothing else is called: the MCP addresses answer the
+assistant and send nothing to a model themselves.
+
+**How to decide:**
+
+- **Which applications.** Leave access off in a tenant whose applications hold data that must not go
+  to an assistant's vendor. Access is all or nothing per tenant; within it, an application offers only
+  the tools its developer declared.
+- **Who.** Limit access to the roles whose holders may hand data to an assistant (**Only for these
+  roles**). Every person still sees only what their roles allow.
+- **Which fields.** Ask the developers to keep personal and internal data out of the tools
+  (`tools: false`, a narrower `fields:` list, a hand-written tool answering less) - see
+  [Tools for AI assistants](/help/develop/assistant-tools).
+- **Which assistants.** The consent page shows where an assistant identifies itself from. Agree with
+  the people of the tenant which assistants, and which of their vendors' terms, are acceptable for the
+  data, and check the record of calls for others.
+- **How long.** Shorten `DIRIGIBLE_MCP_OAUTH_REFRESH_TOKEN_DAYS` to make people sign in again more
+  often, and end connections that are no longer needed. Turning access off ends all of them.
+
+## Settings reference
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DIRIGIBLE_MCP_OAUTH_ENABLED` | `false` | the deployment answers as the authorization server of its MCP addresses, so an assistant connects by the address alone |
+| `DIRIGIBLE_MCP_OAUTH_ACCESS_TOKEN_MINUTES` | `60` | how long an access token issued to an assistant is accepted |
+| `DIRIGIBLE_MCP_OAUTH_REFRESH_TOKEN_DAYS` | `30` | how long an assistant may renew its access without the person signing in again, from its last renewal |
+| `DIRIGIBLE_MCP_OAUTH_ROLES_MAX_AGE_HOURS` | `24` | on an OpenID Connect profile, how old the roles last seen for a person may be before a connection asks for a new sign-in |
+| `DIRIGIBLE_MCP_CALLS_PER_PERSON_PER_MINUTE` | `60` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_CALLS_PER_TENANT_PER_MINUTE` | `600` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | how many days the record of calls is kept |
+
+The switch and the roles of a tenant are not variables: they are set in Settings > Assistants and
+kept in the deployment's system database.
+
+The protocol revisions answered are `2026-07-28`, `2025-11-25` and `2025-06-18`. The addresses answer
+JSON and open no stream.

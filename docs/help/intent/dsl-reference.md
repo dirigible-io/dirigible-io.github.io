@@ -4417,6 +4417,10 @@ with a description the assistant's model reads to decide when to call it. `tools
 the application offers. Nothing is offered without it, so an application exposes a short list of
 task-shaped tools instead of its whole generated API.
 
+[Tools for AI assistants](/help/develop/assistant-tools) walks through a sample application with
+tools and the `@Tool` annotation behind them; [Connecting an AI assistant](/help/operate/assistants)
+is how a tenant turns access on and an assistant connects.
+
 ```yaml
 entities:
   - name: Customer

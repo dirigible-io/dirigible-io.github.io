@@ -211,6 +211,21 @@ See [Message listeners](/help/develop/message-listeners#broker-embedded-or-exter
 
 See [Sharing a document through a link](/help/intent/sharing).
 
+## AI assistants (Model Context Protocol)
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `DIRIGIBLE_MCP_OAUTH_ENABLED` | `false` | The platform answers as the OAuth authorization server of its MCP addresses, so an assistant connects by the address alone and the person signs in with the deployment's login. Off, the addresses accept only what the deployment's login accepts already. |
+| `DIRIGIBLE_MCP_OAUTH_ACCESS_TOKEN_MINUTES` | `60` | How long an access token issued to an assistant is accepted. |
+| `DIRIGIBLE_MCP_OAUTH_REFRESH_TOKEN_DAYS` | `30` | How long an assistant may renew its access without the person signing in again, counted from its last renewal. |
+| `DIRIGIBLE_MCP_OAUTH_ROLES_MAX_AGE_HOURS` | `24` | On an OpenID Connect profile: how old the roles last seen for a person may be before a connection asks for a new sign-in. |
+| `DIRIGIBLE_MCP_CALLS_PER_PERSON_PER_MINUTE` | `60` | Tool calls one person may make in one tenant within a minute. Zero or less: no limit. |
+| `DIRIGIBLE_MCP_CALLS_PER_TENANT_PER_MINUTE` | `600` | Tool calls all the people of one tenant may make within a minute. Zero or less: no limit. |
+| `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | The largest result, in bytes, a tool call hands to an assistant. Zero or less: no limit. |
+| `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | How many days the record of tool calls is kept. |
+
+Assistant access itself is switched per tenant in Settings > Assistants, not by a variable. See [Connecting an AI assistant](/help/operate/assistants).
+
 ## Misc
 
 | Variable                                 | Purpose                                                                      |

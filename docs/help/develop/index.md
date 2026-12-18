@@ -27,6 +27,7 @@ Dirigible's modern development model is **decorator / annotation driven**: you d
 - **[Extension providers](/help/develop/extension-providers)** - interface + `@Component`, collection injection.
 - **[Websockets](/help/develop/websockets)** - `@Websocket`.
 - **[Security and roles](/help/develop/security-and-roles)** - `@Roles` + `UserFacade`.
+- **[Tools for AI assistants](/help/develop/assistant-tools)** - `@Tool` and the intent's `tools:`, what an assistant may call over the Model Context Protocol.
 
 ## Working with data and the platform
 
