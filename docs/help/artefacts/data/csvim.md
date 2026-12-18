@@ -109,7 +109,11 @@ The check covers only the tables of the `.csvim`'s own files. A child demo `.csv
 }
 ```
 
-The `.csvim` is then imported for a tenant only when its own tables **and** every listed table are empty in that tenant's schema; otherwise it is skipped for the tenant, with the same once-and-for-all decision. Each tenant is checked in its own schema, and a table name is written as in the `table` of a file entry. A listed table is looked up in the schema of the `.csvim`'s first file; a table that does not exist fails the check with its name and the `.csvim` is retried, it never counts as empty. `alsoEmpty` is read only together with `importInto`; without it the `.csvim` is refused when parsed.
+The `.csvim` is then imported for a tenant only when its own tables **and** every listed table are empty in that tenant's schema; otherwise it is skipped for the tenant, with the same once-and-for-all decision.
+
+One case is not counted against it: a listed table whose rows come from the parent demo itself. When another `.csvim` with `importInto: emptyTables` imports into the listed table and was imported for the tenant, the listed table counts as empty, so the outcome does not depend on the order the two `.csvim` files are synchronized in - the child follows its parent's decision whether it is synchronized before it, together with it or after it. Rows a `.csvim` without `importInto` put in a listed table are the tenant's data like any other.
+
+Each tenant is checked in its own schema, and a table name is written as in the `table` of a file entry. A listed table is looked up in the schema of the `.csvim`'s first file; a table that does not exist fails the check with its name and the `.csvim` is retried, it never counts as empty. `alsoEmpty` is read only together with `importInto`; without it the `.csvim` is refused when parsed.
 
 ## Reconciliation
 
