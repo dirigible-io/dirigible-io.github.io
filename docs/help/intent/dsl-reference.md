@@ -74,6 +74,10 @@ complete worked example.
 | [`outbound`](#outbound-departures-to-another-system) | a record emitted on a queue or a topic when an event fires |
 | [`exports`](/help/intent/glue#exports-a-file-in-an-exacting-format-over-a-query) | a fixed-width, delimited or XML file over an entity or a report, every run recorded on a ledger |
 | [`permissions`](#permissions-roles-and-access-gates) | roles, and the access gates the generated app enforces |
+| [`tools`](#tools-what-the-application-offers-to-assistants) | the tools the application offers to an AI assistant at its Model Context Protocol endpoint: a read, a search, a report, a hand-written endpoint or a proposed change, each with a description for the model |
+| [`tools[].create` / `update` / `action`](#create-update-action-tools-that-propose-a-change) | a tool that proposes a new record, new values for a record or a transition: the change waits as a proposal until its person confirms it in the application |
+| [`tools: false`](#keeping-a-field-out-of-every-tool-tools-false) | on a field or a to-one relation: it never leaves the application through a tool |
+| [`tools[].aggregate`](#aggregate-counts-sums-and-averages-by-what-the-call-chooses) | a tool that answers an entity's records counted, summed and averaged in the database, grouped by the dimensions the call chooses, never answering a group smaller than a minimum |
 | [Planned](#planned-recognised-but-not-yet-implemented) | recognised, not yet implemented |
 
 ## entities
@@ -4406,6 +4410,294 @@ project's own generation recipes name.
 write. Hand-written constraints - a custom action's URL, a non-CRUD gate - belong under `custom/`,
 which the scrub never touches.
 :::
+
+## tools - what the application offers to assistants
+
+An AI assistant (Claude, or any client of the Model Context Protocol) connects to a published
+application at `/services/mcp/<project>` and works with it through **tools**: named operations, each
+with a description the assistant's model reads to decide when to call it. `tools:` declares the ones
+the application offers. Nothing is offered without it, so an application exposes a short list of
+task-shaped tools instead of its whole generated API.
+
+[Tools for AI assistants](/help/develop/assistant-tools) walks through a sample application with
+tools and the `@Tool` annotation behind them; [Connecting an AI assistant](/help/operate/assistants)
+is how a tenant turns access on and an assistant connects.
+
+```yaml
+entities:
+  - name: Customer
+    fields:
+      - { name: id,        type: integer, primaryKey: true, generated: true }
+      - { name: name,      type: string, required: true }
+      - { name: city,      type: string }
+      - { name: taxNumber, type: string, tools: false }
+    relations:
+      - { name: country, kind: manyToOne, to: Country }
+
+reports:
+  - { name: CustomersByCity, source: Customer, dimensions: [city], measures: ["count(*)"] }
+
+tools:
+  - name: customer
+    description: Reads one customer by its id.
+    read: Customer
+  - name: find_customers
+    description: Finds customers by their city, their country or a part of their name.
+    search: Customer
+    by: [city, country]
+    text: [name]
+    fields: [name, city, country]
+  - name: customers_by_city
+    description: How many customers each city has.
+    report: CustomersByCity
+  - name: top_customers
+    description: The customers worth a call this week.
+    endpoint: custom.tools.TopCustomers
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | required. Lower snake case (`find_customers`), at most 64 characters, unique in the intent |
+| `description` | required. What the tool answers and when to use it, written for the model that chooses it |
+| `read` | an entity of this intent: the tool answers one record by its `id` |
+| `search` | an entity of this intent: the tool answers a page of its records |
+| `aggregate` | an entity of this intent: the tool answers its records counted, summed and averaged, grouped by what the call chooses. See [aggregate](#aggregate-counts-sums-and-averages-by-what-the-call-chooses) |
+| `report` | a report of this intent: the tool answers its rows, the report's parameters as arguments |
+| `endpoint` | a class under `custom.` that answers the tool, scaffolded once |
+| `create`, `update`, `action` | the tool proposes a change its person confirms in the application. See [tools that propose a change](#create-update-action-tools-that-propose-a-change) |
+| `by` | on a `search`: fields and to-one relations a caller may narrow by, each an optional exact-match argument |
+| `text` | on a `search`: `string` / `text` fields the `query` argument is looked for in, whatever its case |
+| `fields` | on a `read` or a `search`: the fields and to-one relations a record is answered with. Absent, every one not kept out of tools. On a `create` and an `update`: required, what the tool may write |
+
+A tool declares exactly one of `read`, `search`, `aggregate`, `report`, `endpoint`, `create`, `update` and `action`.
+
+**What is generated.** A `read` and a `search` become read operations of the entity's own generated
+controller (`.../<Entity>Controller/tools/<name>/{id}` and `.../tools/<name>`), a `report` tool one of
+the report's controller. Each answers a typed result, so the assistant is told the shape of the
+answer, and a list is answered as `{ "items": [...] }`. Arguments and result properties carry the
+generated property names (`City`, `Country`). A search and a report answer 50 rows unless the caller
+asks for more (`limit`, 200 at most) and take an `offset` for the next page. A to-one relation is
+answered as the id of the record it points at.
+
+**Who may use a tool.** A tool that reads is governed by the read permission of what it reads: the roles of the
+entity's or the report's read gate (see [`permissions`](#permissions-roles-and-access-gates)). A
+person without them is neither shown the tool in the list nor answered when calling it by name, and
+a [`visibleTo`](#visibleto-role-scoped-fields) field is withheld inside a tool as it is in
+the REST API. There is no permission token for a tool.
+
+**A tool never changes data.** `read`, `search`, `aggregate` and `report` read. `create`, `update`
+and `action` propose a change that waits until its person confirms it in the application: see
+[tools that propose a change](#create-update-action-tools-that-propose-a-change).
+
+**`endpoint`.** The class is scaffolded once under `custom/` as a controller with one read
+operation carrying the tool's name and description, and is yours from then on: declare its
+arguments as query parameters, answer a record, and name the roles that may call it with `@Roles`.
+Use it when the answer needs logic the model does not express. One tool per class.
+
+::: warning The assistant is shown what the class says
+Generate never rewrites a class under `custom/`, and the Model Context Protocol endpoint lists a tool
+from the `@Tool` annotation of the code. So a `name` or a `description` changed only in the intent
+does not reach an assistant. Generate tells you when the two differ: a warning names the tool, the
+class and both descriptions (or says that the class declares no tool of that name). Change the
+`@Tool` in the class to match.
+:::
+
+Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
+`description`, none or more than one of the kinds, an unknown entity or report, an entity of
+another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
+endpoint tool, an unknown member, a `text` member that is not a `string` or `text` field, a subset
+relation in `by`, an `endpoint` outside `custom.`, and what the tools that propose a change refuse
+(below).
+
+### aggregate - counts, sums and averages by what the call chooses
+
+A question about many records at once ("revenue by month for the last year", "orders by customer")
+is answered by an `aggregate` tool in one call. The database counts the records of the entity and
+sums and averages the declared measures, and the call chooses what they are grouped by among the
+declared dimensions. Use it instead of a `search` when the answer is a number over many records,
+and instead of a `report` when the grouping is the caller's choice.
+
+```yaml
+tools:
+  - name: sales_analysis
+    description: Counts invoices and sums their totals by month, customer or city, to answer questions about revenue.
+    aggregate: Invoice
+    dimensions: [issuedOn, customer, city]
+    measures: ["sum(total)", "avg(total)"]
+    date: issuedOn
+```
+
+| Key | Meaning |
+| --- | --- |
+| `dimensions` | required. The members of the entity a call may group by: a `date` / `timestamp` field (by period), a to-one relation (a group per target, named by its label), or a `string` / `integer` / `long` / `boolean` / `uuid` / `month` / `week` field (a group per value) |
+| `measures` | `sum(<field>)` and `avg(<field>)` over a numeric field of the entity. The number of records in a group is always answered, so `count(*)` is not declared |
+| `date` | the `date` / `timestamp` field the `from` and `to` arguments narrow the records by. Without it the tool has no window |
+| `minGroup` | the fewest records a group is answered with. Absent, the deployment's `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` (5) |
+| `scope` | on an entity with a lifecycle status: the stage whose records count (`draft`, `live`, `cancelled`, `void`, `all`). Absent, `live`, as for a [report](#scope-which-lifecycle-rows-an-aggregate-counts) |
+
+**The arguments of a call.**
+
+| Argument | Meaning |
+| --- | --- |
+| `groupBy`, `thenBy` | a dimension each, by its generated property name (`IssuedOn`, `Customer`, `City`). Neither: one group of every record |
+| `period` | `DAY`, `WEEK`, `MONTH`, `QUARTER` or `YEAR` for a date dimension, `MONTH` when absent. A week is the ISO week, from Monday. Present only when a dimension is a date |
+| `from`, `to` | the first and the last day of the window (`2026-01-01`), both included. Present only with `date` |
+| `measure` | one of the measures (`SumTotal`, `AvgTotal`): only that one is computed and the groups are ordered by it, the largest first. Absent, every measure the caller may read |
+| `limit` | the number of groups, 100 when absent, `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` (500) at most |
+
+**The answer** is `{ "groups": [...], "smallGroupsLeftOut": false, "moreGroups": false }`. A group
+carries the dimensions it was grouped by, `Count` and the measures:
+
+```json
+{ "groups": [ { "IssuedOn": "2025-12", "Count": 42, "SumTotal": 18250.00, "AvgTotal": 434.52 },
+              { "IssuedOn": "2026-01", "Count": 37, "SumTotal": 16010.50, "AvgTotal": 432.72 } ],
+  "smallGroupsLeftOut": false, "moreGroups": false }
+```
+
+A period is named `2026-03-14`, `2026-W11`, `2026-03`, `2026-Q1` or `2026`, and groups by a period
+come in the order of time. Other groups come the largest first. A to-one relation is grouped by
+the record it points at, so two customers of one name are two groups, each named by the customer's
+label (in the caller's language for a multilingual entity).
+
+**A small group is not answered.** A group of fewer records than the minimum is left out of the
+answer, so a number cannot be read as one person's value, and `smallGroupsLeftOut` says that it
+happened. The answer carries no total and no "others" row that includes them. `minGroup: 1`
+answers every group: use it only for data that is about nobody.
+
+::: warning The minimum bounds one answer
+It does not stop a caller from comparing two answers: two windows, or the total with its breakdown
+(the total minus the answered groups is what the left-out ones hold). A tool over data about people
+declares few dimensions, none finer than the question needs, and keeps the default minimum or a
+larger one.
+:::
+
+**Who may use it.** The read permission of the entity, as for a `search`. A call that groups by,
+narrows by or asks for a measure over a [`visibleTo`](#visibleto-role-scoped-fields) field the
+caller's roles may not see is refused. Without a `measure` argument, the measures the caller may not
+see are left empty. A field or a relation with `tools: false` cannot be a dimension, a measure or
+the `date`.
+
+**Lifecycle.** On an entity with a lifecycle status only the records of the `live` stage are
+counted, so drafts and cancelled documents are not revenue. `scope:` names another stage or `all`.
+A call that groups by the status itself counts every status. When no seed row of the status
+nomenclature carries a `stage:`, every status is counted and Generate warns.
+
+**A timestamp's day.** A `timestamp` is grouped by the day of the stored value, and the window's
+`from` and `to` are the same days, so a record counted in a day's group is in every window that
+includes that day. The day is the server's, UTC in the shipped images, not the caller's.
+
+Refused at parse: no `dimensions`, an unknown or repeated dimension, a `decimal` or `text` field,
+the primary key, a subset or a collection relation, a relation to another model, a `relation.field`
+path, a measure that is not `sum(...)` or `avg(...)` of a numeric field, `count(*)`, a repeated
+measure, a `date` that is not a date or a timestamp, `minGroup` under 1, an unknown `scope` or one on
+an entity without a lifecycle, a member kept out of tools, and `dimensions`, `measures`, `date`,
+`minGroup` or `scope` on another kind of tool.
+
+Not offered: a report as the source (a report keeps its `report` tool, which applies no minimum),
+`min` / `max` and distinct counts, more than two dimensions in one call.
+
+### create, update, action - tools that propose a change
+
+A tool never changes data. A `create`, an `update` and an `action` tool **propose** a change: the
+call is stored as a proposal for the person the assistant works for, and that person reads it on
+the **Proposals** page of the application and confirms or dismisses it there. Only the confirmation
+writes.
+
+```yaml
+entities:
+  - name: Ticket
+    history: true
+    fields:
+      - { name: id,          type: integer, primaryKey: true, generated: true }
+      - { name: subject,     type: string, required: true }
+      - { name: note,        type: text }
+      - { name: priority,    type: integer }
+      - { name: closeReason, type: string, readOnly: true }
+    relations:
+      - { name: Status, kind: manyToOne, to: TicketStatus, function: EntityStatus, init: 1 }
+
+transitions:
+  - name: CloseTicket
+    forEntity: Ticket
+    from: [1]
+    setStatus: 2
+    prompt:
+      - { field: closeReason, required: true }
+
+tools:
+  - name: open_ticket
+    description: Proposes a new ticket with its subject, a note and a priority.
+    create: Ticket
+    fields: [subject, note, priority]
+  - name: change_ticket
+    description: Proposes another note or priority for a ticket.
+    update: Ticket
+    fields: [note, priority]
+  - name: close_ticket
+    description: Proposes to close a ticket, with the reason.
+    action: CloseTicket
+```
+
+| Key | Meaning |
+| --- | --- |
+| `create` | an entity of this intent: the tool proposes one new record with values for its `fields` |
+| `update` | an entity of this intent: the tool proposes new values for some of its `fields` on the record with the given `id`. A field the call leaves out keeps its value |
+| `action` | a transition of this intent: the tool proposes that transition of the record with the given `id`, with the transition's [`prompt`](#asking-for-input-prompt) fields as arguments |
+| `fields` | on a `create` and an `update`: required. Every field and to-one relation the tool may carry a value for |
+
+**Why a proposal.** The text an assistant's model reads is not all written by its person: a record,
+an e-mail or a document it was asked to summarise may carry somebody else's instructions. A tool
+call is therefore no evidence that the person wants the change, so no call commits one, and the
+confirmation is the person's own action in the application, never an answer given to the assistant.
+
+**What a call does.** It checks that the person may make the change now (the roles below), that
+every argument is one the tool declares and that the record exists, then stores the arguments and
+answers `proposalId`, `status: proposed`, `expiresAt` and a `reviewUrl` the assistant can hand to
+its person. An argument the tool does not declare is refused, not dropped. The assistant is told,
+in front of the tool's description, that the tool proposes and does not change.
+
+**What the confirmation does.** It makes the same REST call the form makes, as the person, with the
+roles they hold at that moment: validations, checks, events, numbering, a transition's guards and
+its `prompt` rules all apply. A change the application refuses then (a role taken away, a record
+that moved to another status, a failed check) is answered with the application's own refusal and
+nothing is written. A [warning to confirm](#checks-severity-warn-warn-and-confirm-instead-of-refuse) is asked of
+the person on the page, as on the form. On an entity with [`history: true`](#history-the-shadow-change-trail)
+the change is recorded under the person with `Source` `ASSIST`, and the History card marks it
+**Assistant**.
+
+**Who may use a tool that proposes.** Who may make the change by hand: the entity's write roles for
+a `create` and an `update`, the transition's roles for an `action` (see
+[`permissions`](#permissions-roles-and-access-gates)).
+
+**What is generated.** A `create` becomes `POST .../<Entity>Controller/tools/<name>`, an `update`
+`PUT .../tools/<name>/{id}` and an `action` `POST .../<Transition>Transition/tools/<name>/{id}`,
+each over the controller's own create, update or transition. No tool call ever runs them: they are
+called by the confirmation.
+
+Refused at parse: a `create` or an `update` without `fields`; in `fields`, the primary key, a
+calculated, numbered, stamped or otherwise computed member, a `readOnly` one, one with a `function`
+the application writes, the lifecycle status, a subset relation, a member with `tools: false`, and
+on an `update` a member that is fixed once the record is created; an entity of another model, an
+extension entity, a `systemWritten` entity, one that holds files or snapshots, and for an `update`
+an `immutable` one; an `action` that is not a transition (an on-demand action, a create-from).
+
+Not offered: deleting a record, a record together with its lines in one proposal, editing a
+proposal before confirming it, and a change without its person's confirmation.
+
+### Keeping a field out of every tool - `tools: false`
+
+A field or a to-one relation that must never leave the application through an assistant (a tax
+number, a birth date, a salary) is declared `tools: false`:
+
+```yaml
+fields:
+  - { name: taxNumber, type: string, tools: false }
+```
+
+It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists, and
+no tool proposes a value for it. It cannot be named in `by`, `text` or `fields`, and a report that
+reads it (as a dimension, a measure, a filter or a parameter) cannot be offered as a tool. The
+application's own pages and REST API are unchanged by it. The primary key cannot be kept out.
 
 ## Print, tests and the shell (generated automatically)
 
