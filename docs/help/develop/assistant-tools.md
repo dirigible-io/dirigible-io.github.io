@@ -1,27 +1,28 @@
 ---
 title: Tools for AI assistants
-description: Make an application assistant-ready - declare the tools an AI assistant may call over the Model Context Protocol, in an intent or with @Tool on a controller method.
+description: Make an application assistant-ready - declare the tools an AI assistant may call over the Model Context Protocol, in an intent or with @Tool on a controller method, and let it propose changes a person confirms.
 ---
 
 # Tools for AI assistants
 
 An AI assistant connected to a deployment through the [Model Context Protocol](https://modelcontextprotocol.io)
-(MCP) works with an application through **tools**: named read operations, each with a description the
-assistant's model reads to decide when to call it. An application offers no tool until its developer
+(MCP) works with an application through **tools**: named operations, each with a description the
+assistant's model reads to decide when to call it. A tool reads, or it proposes a change that its
+person confirms in the application. An application offers no tool until its developer
 declares one, so what an assistant can reach is a short list you chose, not the whole REST API.
 
 There are two ways to declare a tool, and both end as the same thing:
 
 - in an intent application, a [`tools:`](/help/intent/dsl-reference#tools-what-the-application-offers-to-assistants)
   list - Generate writes the operations for you;
-- in Java, `@Tool` on a `@Get` method of a [`@Controller`](/help/develop/rest-apis).
+- in Java, `@Tool` on a method of a [`@Controller`](/help/develop/rest-apis).
 
 This page is for the developer. Turning assistant access on for a tenant and connecting an assistant
 is the administrator's part: see [Connecting an AI assistant](/help/operate/assistants).
 
 ## What a tool is
 
-A tool is a read operation of a controller - a method carrying `@Get` and `@Tool`. When an assistant
+A tool is an operation of a controller carrying `@Tool`. On a `@Get` it reads: when an assistant
 calls the tool, the platform makes the REST call of that operation inside the server, as the person
 the assistant acts for:
 
@@ -32,7 +33,8 @@ the assistant acts for:
 - the tools follow a publish the moment the controllers do. Nothing is registered or generated beside
   the controller.
 
-A tool only reads. An operation that changes data is not offered.
+On a `@Post` or a `@Put` the tool proposes, and the operation is not run until its person confirms
+it: see [Tools that change data propose](#tools-that-change-data-propose).
 
 ## In an intent: `tools:`
 
@@ -165,8 +167,9 @@ public class OldestOpenTickets {
 - **The name** (`name`) is 1 to 64 characters of letters, digits, `_` and `-`, unique in the project.
   Left empty it is `<ClassName>_<methodName>`. A name declared twice in a project is offered by
   neither declaration.
-- **Only a read is offered**: the method carries `@Get` and takes no `@Body`. Its arguments are its
-  path parameters, which are required, and its query parameters. `@Documentation` on a parameter
+- **A read** carries `@Get` and takes no `@Body`. Its arguments are its
+  path parameters, which are required, and its query parameters. A `@Post` or a `@Put` proposes, see
+  [below](#tools-that-change-data-propose). `@Documentation` on a parameter
   describes the argument to the assistant.
 - **Answer a typed result** - a record, a client entity, a list of either. The assistant is then given
   the schema of the answer and the answer as structured content, the same schema the application's
@@ -175,10 +178,110 @@ public class OldestOpenTickets {
 - **Name who may call it** with `@Roles`, as for any REST operation. A tool without `@Roles` is offered
   to every person signed in to the tenant.
 
-A declaration the platform does not offer - a method that is not public, not a `@Get` or takes a
-`@Body`, a blank description, a name outside the rule or declared twice - and an offered tool without
+A declaration the platform does not offer - a method that is not public, a `@Delete`, a `@Get` that
+takes a `@Body`, a `@Post` or a `@Put` with a `@QueryParam`, a blank description, a name outside the rule or declared twice - and an offered tool without
 a typed result are reported when the project is published: a warning in the log and an entry in the [Problems](/help/ide/views/problems) view, saying
 why.
+
+## Tools that change data propose
+
+A tool never changes data. A tool over an operation that writes **proposes**: the call is stored as
+a proposal, the person the assistant works for reads it on the **Proposals** page of the
+application, and only their confirmation there makes the change.
+
+The reason is what an assistant reads. A record, an e-mail or a document it was asked to summarise
+may carry somebody else's instructions, and a model that follows them calls a tool as readily as
+when its person asked. So a tool call is no evidence that the person wants a change, and nothing an
+assistant sends commits one.
+
+In an intent, three kinds of tool propose (`CloseTicket` here is a transition the intent declares):
+
+```yaml
+tools:
+  - name: open_ticket
+    description: Proposes a new ticket with its subject and priority.
+    create: Ticket
+    fields: [subject, priority]
+  - name: change_ticket
+    description: Proposes another subject or priority for a ticket.
+    update: Ticket
+    fields: [subject, priority]
+  - name: close_ticket
+    description: Proposes to close a ticket, with the reason.
+    action: CloseTicket
+```
+
+`fields` is required and is everything the tool may write; `action` names a transition. The keys and
+what is refused are under
+[tools that propose a change](/help/intent/dsl-reference#create-update-action-tools-that-propose-a-change).
+
+In Java, the verb decides: `@Tool` on a `@Post` or a `@Put` proposes.
+
+```java
+@Controller
+public class Reprioritise {
+
+    public record Priority(@Documentation("The new priority: low, normal or high") String Priority) {
+    }
+
+    private final TicketRepository tickets;
+
+    public Reprioritise(TicketRepository tickets) {
+        this.tickets = tickets;
+    }
+
+    @Put("/priority/{id}")
+    @Roles("SupportAgent")
+    @Tool(name = "reprioritise_ticket", value = "Proposes another priority for a ticket.")
+    public TicketEntity reprioritise(@PathParam("id") Integer id, @Body Priority priority) {
+        TicketEntity ticket = tickets.findById(id);
+        ticket.Priority = priority.Priority();
+        return tickets.update(ticket);
+    }
+}
+```
+
+- **The arguments** are the path parameters and the properties of the `@Body` type, and nothing
+  else. A proposing operation takes no `@QueryParam`, and a call with an argument the tool does not
+  declare is refused, so nothing rides along unreviewed. A body property that may be `null` is
+  optional.
+- **The method is never run by a tool call.** The call checks that the person holds the operation's
+  `@Roles` and passes the project's `.access` constraints, stores the arguments and answers
+  `proposalId`, `status`, `expiresAt` and a `reviewUrl`. The assistant is told, in front of your
+  description, that the tool proposes and does not change.
+- **The confirmation runs it**, as the REST call of the person, with the roles they hold then. What
+  the method answers or refuses is what the person is shown. A 2xx answer ends the proposal; a
+  refusal leaves it waiting, so the person can put right what stood in the way and confirm again.
+- **`@Delete` is never a tool.** One proposal is one call of one operation.
+
+**What the person reads.** The page lists every value the proposal carries. To show labels in the
+person's language and what the record holds now, add a read at the tool's own path followed by
+`/review` that answers `org.eclipse.dirigible.sdk.mcp.ProposalReview` (the generated tools have
+one):
+
+```java
+    @Get("/priority/{id}/review")
+    @Roles("SupportAgent")
+    public ProposalReview review(@PathParam("id") Integer id) {
+        TicketEntity ticket = tickets.findById(id);
+        return ProposalReview.of(ticket.Subject)
+                             .with("Priority", "Priority", ticket.Priority);
+    }
+```
+
+It is called as the person when they open the proposal, and once when the proposal is made: a
+record that does not exist is refused at the call. A value the review does not describe is still
+shown, under its argument's name.
+
+**The change keeps its origin.** The call that proposed, the confirmation, a dismissal, a refusal
+and an expiry are in the tenant's record of calls, with the proposal's number. On an entity with
+`history: true` the confirmed change is recorded under the person with the source `ASSIST`, and the
+History card marks it **Assistant**.
+
+**Limits.** A proposal waits `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` (72) hours, a person may have
+`DIRIGIBLE_MCP_PROPOSALS_MAX_PENDING_PER_PERSON` (20) waiting, and one carries at most
+`DIRIGIBLE_MCP_PROPOSAL_MAX_BYTES` (64 KB). A proposal cannot be edited: it is confirmed as stored,
+or dismissed.
 
 ## Who is offered a tool
 
@@ -241,5 +344,6 @@ reference client.
 
 Every name, description and schema of a tool, and every answer of a call, leaves the deployment for
 the assistant. Decide what a tool answers with that in mind, and keep personal or internal data out
-with `tools: false` or a narrower result. See
+with `tools: false` or a narrower result. A tool that proposes also hands the assistant a link to the
+proposal, which opens only for the person. See
 [What leaves the deployment](/help/operate/assistants#what-leaves-the-deployment).
