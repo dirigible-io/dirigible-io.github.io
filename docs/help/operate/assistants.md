@@ -6,8 +6,9 @@ description: Turn assistant access on for a tenant, connect an AI assistant to o
 # Connecting an AI assistant
 
 An AI assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can
-work with the applications of a tenant on a person's behalf: it reads what the applications offer as
-**tools**, with that person's roles. The developer decides which tools an application offers (see
+work with the applications of a tenant on a person's behalf: it uses what the applications offer as
+**tools**, with that person's roles. A tool reads, or it proposes a change the person confirms in
+the application. The developer decides which tools an application offers (see
 [Tools for AI assistants](/help/develop/assistant-tools)); this page is for the people who run the
 deployment and administer a tenant:
 
@@ -15,7 +16,8 @@ deployment and administer a tenant:
 2. [connect an assistant](#connect-an-assistant) to the address of one application or of every
    application,
 3. [watch the connections and the calls](#connections-calls-and-limits),
-4. and before all of it, [decide what may leave the deployment](#what-leaves-the-deployment).
+4. know [how a change an assistant proposes is made](#changes-an-assistant-proposes),
+5. and before all of it, [decide what may leave the deployment](#what-leaves-the-deployment).
 
 ## Turn assistant access on
 
@@ -126,7 +128,8 @@ disconnect one. The tenant's owner, administrators and operators also see:
 **The record of calls** holds, for every call: when, the person, how they signed in (assistant
 connection, access token, password, session), the assistant and its connection for a sign-in through
 the assistant, the application and the tool, the outcome (answered, failed, unknown tool, too many
-calls, result too large), the size of the result and the duration. **It never holds what the call
+calls, result too large, and for a [proposal](#changes-an-assistant-proposes) proposed, confirmed,
+dismissed, refused, expired), the size of the result and the duration. **It never holds what the call
 asked or what it answered.** A call that cannot be recorded has its result withheld. Records are kept
 `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` (90) days, and are deleted with the tenant and when a
 person is forgotten.
@@ -152,6 +155,55 @@ has two limits of its own:
 | `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | the fewest records a group is answered with, so a number cannot be read as one person's value. A smaller group is left out and the answer says so. An application may set another minimum for one tool |
 | `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | the most groups one call is answered with |
 
+## Changes an assistant proposes
+
+An application may offer tools that change data. Such a tool **never changes anything**: its call
+is stored as a proposal for the person the assistant works for, and only that person makes the
+change, by confirming it in the application.
+
+1. The assistant calls the tool. The deployment checks that the person may make the change now,
+   stores the values and answers that a proposal waits, with a link.
+2. The person opens **Proposals** in the application shell (it appears in the navigation while a
+   proposal waits) or follows the link. The page shows the application, the tool, the assistant and
+   every value the proposal would write, for an existing record beside what it holds now.
+3. **Confirm** makes the change as the person, with the roles they hold at that moment and by every
+   rule of the application. **Dismiss** discards the proposal.
+
+A text an assistant reads may carry instructions that are not its person's, which is why a call
+commits nothing. Tell the people of the tenant to read the values before they confirm.
+
+What the deployment guarantees:
+
+- no tool reads, confirms, changes or withdraws a proposal, and the access token of an assistant
+  connected through the sign-in opens only the MCP addresses, so an assistant cannot confirm;
+- a proposal is shown to and decided by its person alone, also for an administrator;
+- the confirmation is a request of the person's signed-in browser session to the deployment itself;
+  a request another site makes with that session is refused;
+- a proposal is confirmed exactly as it was stored, once. It cannot be edited;
+- a change the person may no longer make (a role taken away, a record that moved on, a failed
+  check) is refused at the confirmation with the application's own message;
+- a proposal that is not confirmed within `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` (72) hours is
+  removed, and so is every waiting proposal when its connection is ended, when assistant access is
+  turned off, when the tenant is removed and when its person is forgotten.
+
+::: warning A person's own password is not confined
+Only the assistant sign-in confines an assistant to tools. An assistant that was given a person's
+password or a bearer token of the identity provider ([Without the assistant sign-in](#without-the-assistant-sign-in))
+holds everything that person may do, the application's REST API and the confirmation included.
+Use the sign-in for assistants that run outside your control.
+:::
+
+**In the record of calls** a proposal is five outcomes, each with the proposal's number: proposed,
+confirmed, dismissed, refused (at the confirmation) and expired. The values are not recorded. Where
+an entity keeps a change history, a confirmed change is recorded under the person and marked as
+proposed by an assistant.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` | `72` | how long a proposal waits for its person, one hour at least |
+| `DIRIGIBLE_MCP_PROPOSALS_MAX_PENDING_PER_PERSON` | `20` | proposals that may wait for one person in one tenant; a further call is refused until they decide some |
+| `DIRIGIBLE_MCP_PROPOSAL_MAX_BYTES` | `65536` | the largest proposal, in bytes |
+
 ## What leaves the deployment
 
 An assistant is a program outside the deployment, usually backed by a language model its vendor runs.
@@ -168,7 +220,7 @@ not the deployment's. Decide on that before you turn access on.
 **What does not leave:**
 
 - anything no tool answers. An application offers nothing until its developer declares tools, and a
-  tool only reads;
+  tool reads or proposes, it never changes data;
 - a field or a relation declared `tools: false` in the intent, and a field the person's role may not
   read;
 - a group of fewer records than the minimum, from a tool that answers grouped numbers: it is left
@@ -210,6 +262,9 @@ assistant and send nothing to a model themselves.
 | `DIRIGIBLE_MCP_MAX_RESULT_BYTES` | `262144` | see [limits](#connections-calls-and-limits) |
 | `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | see [limits](#connections-calls-and-limits) |
 | `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | see [limits](#connections-calls-and-limits) |
+| `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` | `72` | see [proposals](#changes-an-assistant-proposes) |
+| `DIRIGIBLE_MCP_PROPOSALS_MAX_PENDING_PER_PERSON` | `20` | see [proposals](#changes-an-assistant-proposes) |
+| `DIRIGIBLE_MCP_PROPOSAL_MAX_BYTES` | `65536` | see [proposals](#changes-an-assistant-proposes) |
 | `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | how many days the record of calls is kept |
 
 The switch and the roles of a tenant are not variables: they are set in Settings > Assistants and

@@ -225,6 +225,9 @@ See [Sharing a document through a link](/help/intent/sharing).
 | `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` | `90` | How many days the record of tool calls is kept. |
 | `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` | `5` | The fewest records a group of an aggregating tool is answered with. A smaller group is left out of the answer. A tool's own `minGroup` takes precedence. |
 | `DIRIGIBLE_MCP_AGGREGATE_MAX_GROUPS` | `500` | The most groups one call of an aggregating tool is answered with. |
+| `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` | `72` | How long a change an assistant proposed waits for its person to confirm it. One hour at least. |
+| `DIRIGIBLE_MCP_PROPOSALS_MAX_PENDING_PER_PERSON` | `20` | Proposals that may wait for one person in one tenant. |
+| `DIRIGIBLE_MCP_PROPOSAL_MAX_BYTES` | `65536` | The largest proposal, in bytes. |
 
 Assistant access itself is switched per tenant in Settings > Assistants, not by a variable. See [Connecting an AI assistant](/help/operate/assistants).
 
