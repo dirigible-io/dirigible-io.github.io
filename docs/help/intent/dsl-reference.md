@@ -3510,6 +3510,13 @@ unfiltered one. Two comparisons have a neutral "any value" default and need no `
 everything). An `eq` selector and a numeric bound have none - declare the value the report opens
 with, e.g. `initial: "0"` for an amount threshold.
 
+**A value that does not fit is refused by its label.** A value given to a parameter, or to a
+column's filter on the report page, that does not read as its type - a fraction for a whole number,
+a number beyond what the column holds, a date that is none - is refused before the report runs with a
+400 in the reader's language that names the parameter or the column by the label the report shows,
+not by its column name. A whole-number input accepts whole numbers only, so the page catches a
+fraction before it is sent.
+
 A `timestamp` target is compared as a date, so a `le` bound includes the whole day chosen. A row
 holding **no** value in the target column still appears while the input is empty; once a value is
 set, that row is outside the filter.
