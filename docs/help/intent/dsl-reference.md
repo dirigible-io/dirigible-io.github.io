@@ -2408,7 +2408,8 @@ generates:
   and `closingNetCredit` read the closing balance as one number (debit minus credit, or the side it
   stands on).
 - **Exact amounts.** Each amount is written as the exact decimal its field holds. A value that would
-  need rounding refuses the run with a 400 - a ledger is never rounded silently.
+  need rounding refuses the run with a 400 - a ledger is never rounded silently. The refusal names
+  the column by the label the report shows for it, in the reader's language.
 - **Parameters.** `fromDate` and `toDate` must be bound to properties of the source; a fiscal year
   with no end date refuses the run instead of closing all time.
 - **Counter line.** Rows whose counter cells other than the amounts are equal share one counter line
