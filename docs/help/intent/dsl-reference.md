@@ -2321,6 +2321,12 @@ Nothing is created: the header, its lines and the source's `sourceStatus:` flip 
 was asked for, and it is the harder failure to notice - it exists and counts as the period's
 billing - so the run answers 400 rather than committing the header.
 
+**A refusal names a record by its label.** Where a refusal of the create-from or of its undo names a
+record - the document a second run is refused over, a document already reversed and its reversal, a
+source line the target refused - it names it the way a reference to its entity is labelled: by a
+`name` field, a `label:`, or the document's number (`function: DocumentTitle`), not by its key. A
+record of an entity with nothing to label it by, or with that field empty, is named by its key.
+
 The rule belongs to the mirror form. The computed form - `items` as a LIST, described below - has
 no source rows to select from and guards each synthetic line with its own `when` cell instead. An
 items block that declares no `where:` regenerates byte-identical output.
