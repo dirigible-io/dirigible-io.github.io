@@ -1387,6 +1387,16 @@ shows the same term as the list page beside it. Report **filters** (`filter:`, `
 conditions) stay on the base table, so translating content never changes which rows a report
 returns.
 
+### Translations are seeded, not edited
+
+The generated application reads the translations and never writes them. A save of a record in a
+language it is translated into keeps its base values when it sends the translated text back
+unchanged, and is refused with a 409 naming the field (`checks.fieldTranslated`, "'{label}' is
+translated and cannot be changed in this language") when it changes it - it used to answer 200 and
+store nothing. Translated reference data a user must not change (statuses, kinds, units, countries)
+is best declared `systemWritten: true` on its entity (no New, Edit or Delete anywhere; the seeds keep
+writing it). Deleting a record removes its `<TABLE>_LANG` rows with it.
+
 ### A key is not a label (`translatable: false`)
 
 Translatability is derived from the **type**, so on a multilingual entity every string property
