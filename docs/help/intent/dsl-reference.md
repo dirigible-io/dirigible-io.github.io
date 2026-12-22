@@ -3814,6 +3814,25 @@ seeds:
 
 Row keys must match a field or relation name exactly (case-sensitive).
 
+### Translations - one seed per language
+
+An entity translated into several languages gets one translation seed per language (`uoms-bg`,
+`uoms-de`, ...), all of them filling its one `<TABLE>_LANG` table. A translation row is identified by
+the record it translates and its language: the generated CSV leaves the table's `GUID` to the
+database, and the generated `.csvim` matches each row by `"keyColumns": ["Id", "Language"]`. So the
+two languages never overwrite each other, and a publish that imports one language again updates its
+existing translations, adds its new ones and leaves the other language as it is (or, with
+`upsert: false`, only adds the missing ones).
+
+Generate refuses, naming the seed, a record translated twice into one language (in one seed or across
+two seeds of the same language) and a translation of a record that no inline base seed of the entity
+declares.
+
+`keyColumns` works in any hand-written `.csvim` too: a CSV file whose rows carry no primary key value
+names the columns its rows are matched by, and its header must name each of them. A file without it is
+matched by its primary key, as before - so a hand-written `_LANG` CSV that carries its own `GUID`, and
+a `file:` translation seed, import as they always did.
+
 ### stage - what a status means to the lifecycle
 
 A seed row of a **status nomenclature** (the target of a `function: EntityStatus` relation) should
