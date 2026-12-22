@@ -54,7 +54,8 @@ The editor exposes each field as a form input.
 | `delimField` | no | Field delimiter. One of `,`, `\t`, `|`, `;`, `#`. |
 | `delimEnclosing` | no | Quote character. One of `'`, `"`, `` ` ``. |
 | `distinguishEmptyFromNull` | no | If true, quoted empty strings are imported as empty; unquoted empties become `null`. |
-| `upsert` | no | If true, existing rows matched by primary key are updated; otherwise rows are inserted. |
+| `upsert` | no | If true, existing rows matched by primary key (or by `keyColumns`) are updated; otherwise only the missing rows are inserted. |
+| `keyColumns` | no | The columns a row is matched by instead of the primary key, e.g. `["Id", "Language"]` for a translation table whose `GUID` the database assigns. The header must name each of them. |
 | `version` | no | Free-form version string for change tracking. |
 
 ## Synchronizer
