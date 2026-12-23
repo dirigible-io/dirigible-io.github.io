@@ -3015,6 +3015,19 @@ it matches no rule row, and the posting then skips every source document to the 
 nothing failing anywhere - the intent, the generation and the publish are all green. An empty or
 omitted match value is therefore refused when the intent is read.
 
+**A text the posting writes is written in the application's language.** A `map:` value that
+interpolates `{sourceProperty}` tokens - `reason: "Sales invoice {number}"` - is a catalog message:
+Generate writes the authored text into the model's en-US catalog under
+`postings.<posting>.<field>`, and the generated handler writes the record's value in the tenant's
+default language (the first of `DIRIGIBLE_APPLICATION_LANGUAGES`, the same default a mail and a print
+use), from that language's catalog, else as authored. A Bulgarian application therefore books its
+journal entries with Bulgarian notes once its `i18n/bg-BG/<model>.model.json` translates the key, and
+the language of the user whose write raised the posting plays no part: a record's data is in one
+language, the application's. The tokens are named parameters, so a translation may move them, and an
+empty one reads as nothing. A copy, a literal and an expression are not texts; a reversing posting
+writes the text of the posting it reverses; entries booked before keep their note. A create-from's
+computed item line cell works the same way, under `generates.<generate>.lines.<line>.<field>`.
+
 **Conditional rule column.** When the account column must be chosen by a source value (a payment posts
 to the bank account for a transfer, the cash account for cash), a single item row selects the rule
 column by a classifier instead of duplicating the row per case - the same `by` / `cases` / `default`
