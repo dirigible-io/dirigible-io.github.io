@@ -1614,6 +1614,7 @@ record. Off unless declared; no setting makes an undeclared entity shareable.
   share:
     when: "status == ISSUED"      # required - only a record in this state can get a link
     copy: SalesInvoiceCopy        # required - the function: Snapshot child whose stored file is served
+    serves: created               # optional - created (default) or latest = the record's newest copy
     roles: [SalesInvoiceShare]    # required - who may create and revoke links; [] admits nobody
     expiresAfterDays: 0           # optional - 0 (default) = permanent; a tenant can only shorten it
     expiry:                       # optional - the first entry the record meets sets the link's life
@@ -1622,10 +1623,13 @@ record. Off unless declared; no setting makes an undeclared entity shareable.
 
 The link carries a random token unrelated to the record's `uuid`, is shown once, can be revoked at
 once and may expire. `GET /public/share/<token>` serves only the stored copy
-that was the record's newest when the link was created; a record that leaves
+that was the record's newest when the link was created - or, with `serves: latest`
+(eclipse-dirigible/dirigible#9566), the record's newest stored copy on every open, so a document
+re-published under the same number reaches every link already handed out; a record that leaves
 the `when:` state loses its links for good. Rejected at Generate: a missing `when:`, `copy:` or
 `roles:`, a `copy:` that is not a Snapshot composition child of a printable document, a role
-`permissions` does not declare, an `expiresAfterDays` outside 0..3650, and any personal entity - a
+`permissions` does not declare, a `serves:` other than `created` or `latest`, an `expiresAfterDays`
+outside 0..3650, and any personal entity - a
 link is a bearer credential, so a personal document stays behind sign-in.
 
 `expiry:` reads a link's life from the record (eclipse-dirigible/dirigible#8620): a list of

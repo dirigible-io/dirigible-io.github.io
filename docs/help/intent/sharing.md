@@ -18,6 +18,7 @@ entities:
     share:
       when: "status == ISSUED"      # required - only a record in this state can get a link
       copy: SalesInvoiceCopy        # required - the function: Snapshot child whose stored file is served
+      serves: created               # optional - created (default) or latest; see "Following a re-published document"
       roles: [SalesInvoiceShare]    # required - who may create and revoke links; [] admits nobody
       expiresAfterDays: 0           # optional - 0 (default) = permanent; a tenant can only shorten it
       expiry:                       # optional - the first entry the record meets sets the link's life
@@ -42,6 +43,7 @@ permissions:
 |---|---|---|
 | `when` | yes | A record condition in the grammar of `visibleWhen:` (`<property> ==\|!= <literal>`, a status by name). Only a record in this state can have a link. |
 | `copy` | yes | A `function: Snapshot` composition child of this entity. A link serves the stored file of the copy that is the record's newest when the link is created - see [The issued copy and its language](/help/intent/printing#the-issued-copy-and-its-language). |
+| `serves` | no | Which stored copy a link serves: `created` (the default) the copy it was created with, `latest` the record's newest stored copy on every open. See [Following a re-published document](#following-a-re-published-document). |
 | `roles` | yes | Roles declared under `permissions` that may list, create and revoke links. `roles: []` is legal and admits nobody, the administrator included. |
 | `expiresAfterDays` | no | The life of a new link in whole days, `0` to `3650`. `0` (the default) is permanent. |
 | `expiry` | no | The life of a new link read from the record: a list of `{ when, days }`, the first entry whose `when` the record meets wins, `expiresAfterDays` otherwise. See [Expiry by record](#expiry-by-record). |
@@ -53,6 +55,7 @@ Rejected at Generate, each naming the entity:
 - no `copy:`, a `copy:` that is not an entity of the model, not a `function: Snapshot` entity, or not a composition child of this entity;
 - a `copy:` on an entity that is not a printable document (it has no `function: DocumentItem` child), because such a copy is never minted;
 - no `roles:` key, or a role `permissions` does not declare;
+- a `serves:` other than `created` or `latest`;
 - an `expiresAfterDays` that is not a whole number of days from 0 to 3650;
 - an empty `expiry:` list, an entry without `when` or `days`, an entry's `days` that is not a whole number from 0 to 3650, or an entry's `when` that names an unknown relation or field, walks more than one hop or compares a value of the wrong type;
 - an unknown key under `share:`;
@@ -97,7 +100,7 @@ The section is on the back-office record page only. The personal (My) and partne
 
 ## What a link serves
 
-`GET /public/share/<token>` streams one stored file, fixed when the link was created: the `copy:` entry that was the record's newest at that moment. Nothing else is served: never the live record, a new render, another file of the record or a listing. The route never looks for a newer copy, so a copy minted later (after an amendment) needs a new link.
+`GET /public/share/<token>` streams one stored file, fixed when the link was created: the `copy:` entry that was the record's newest at that moment. Nothing else is served: never the live record, a new render, another file of the record or a listing. The route never looks for a newer copy, so a copy minted later (after an amendment) needs a new link - unless the entity declares `serves: latest` (next section).
 
 A PDF is displayed inline in the browser. A stored file of any other type is sent as a download.
 
@@ -113,6 +116,25 @@ A PDF is displayed inline in the browser. A stored file of any other type is sen
 **Tenant binding.** A token is looked up in the tenant the request's host resolves to, so a token presented on another tenant's host is a 404. Under the `TOKEN_GROUPS` tenant resolution strategy, where one host serves every tenant, the token itself names its tenant (`<tenantId>.<secret>`).
 
 **What is recorded.** A link records who created it and when, who revoked it and when, its open count and when it was last opened. Every open is recorded with its time, the link, the remote address and the user agent.
+
+## Following a re-published document
+
+An invoice is issued once, and its link serves what was issued. A knowledge-base article, a published procedure, a price list or terms of service are revised in place and published again under the same number, and the re-publish stores the next copy. With `serves: latest` (eclipse-dirigible/dirigible#9566) every link of the entity - also one handed out before - serves the record's **newest stored copy**, read on every open, so the re-publish reaches its readers without a new URL:
+
+```yaml
+  - name: KnowledgeArticle
+    function: Document
+    share:
+      when: "status != DRAFT"
+      copy: KnowledgeArticleCopy
+      serves: latest
+      roles: [SupportAgent]
+```
+
+- Only a stored copy of the link's own record is served, never the live record. A revision that is not published yet has no stored copy, so the link keeps serving the last one. Bind the snapshot handler to the step that publishes, so that every copy the record stores is a published one.
+- The `when:` check comes first, as for every link: a record that is withdrawn (out of its `when:` state) or deleted answers the same 404 and its link is revoked for good, newest copy or not.
+- A record in its `when:` state with no stored copy answers 404; the link is not revoked for that, and answers again once a copy is stored.
+- The choice belongs to the entity and is read when a link is opened, so declaring `serves: latest` and regenerating makes the entity's existing links follow too. Without the key, or with `serves: created`, nothing changes. The record page still lists the file each link was created with.
 
 ## Mailing a link: `{shareUrl}`
 
