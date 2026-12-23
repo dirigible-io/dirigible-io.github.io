@@ -459,6 +459,18 @@ columns, so the order you write them is how the key reads, not which rows collid
 write is answered with **409 Conflict** carrying your `message`, so a caller can tell a duplicate
 from a generic failure; omit `message:` and one is derived from the field names.
 
+A key may also name **one to-one relation**: at most one row per target - one shop per company, one
+settings row per company, one profile per employee. The relation's foreign-key column is the key, and
+a second `Shop` of the same company is answered 409 with your message:
+
+```yaml
+- name: Shop
+  unique:
+    - { fields: [Company], message: "This company already has a shop" }
+  relations:
+    - { name: Company, kind: manyToOne, to: Company, required: true }
+```
+
 The point of declaring it is that the rule ends up in the **database**, where it holds for every
 writer at once. Left unmodelled, it lives in a read-then-write in hand-written code - a race, and
 one that every writer (an import, an inbound message, a scheduled create) has to repeat - or in a
@@ -466,14 +478,16 @@ constraint added to the generated schema by hand, which the next Generate knows 
 
 ::: warning Rules Generate enforces
 Every name must resolve to a field or a **to-one** relation of the same entity: a to-many has no
-column on this side to constrain. A cross-model relation is rejected. A single-name key is rejected
-too, naming `unique: true` on the field itself - two ways to say one thing is how the two drift
-apart.
+column on this side to constrain. A cross-model to-one counts like a same-model one. A single-name key over a field is
+rejected too, naming `unique: true` on the field itself - two ways to say one thing is how the two
+drift apart. A single to-one relation is accepted, since a relation has no `unique:` of its own.
 :::
 
-::: tip Existing tables are not altered
-The constraint is created with the table. A key added to an entity whose table already exists does
-not retrofit itself onto that table - the same caveat every schema change carries.
+::: tip A key added to an existing table
+A key added to an entity whose table already exists is added on the next publish. If rows already
+break it - two shops of one company - the database refuses it: the publish goes on, the refusal is
+logged with the table and the key, no row is changed, and the key is tried again on every later pass
+until the duplicates are resolved. Until then a further duplicate is not refused.
 :::
 
 Entity-level extras: `order: [Id, Product, Quantity, ...]` sequences form controls and list
