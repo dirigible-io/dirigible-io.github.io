@@ -629,6 +629,36 @@ value the user chose, and re-applying the default on the next edit would silentl
 The to-one relation equivalent is `init: <seed id>`, which names a seeded record rather than a
 literal.
 
+### init from a related record - a start status per payment kind
+
+When the start value is data on another row - an order paid by card starts in AWAITING_PAYMENT, one
+paid in cash in PLACED, and the payment kind is a seeded nomenclature - `init:` reads it there:
+
+```yaml
+- name: ShopPaymentKind
+  relations:
+    - { name: StartStatus, kind: manyToOne, to: ShopOrderStatus }
+- name: ShopOrder
+  relations:
+    - { name: Kind,   kind: manyToOne, to: ShopPaymentKind, required: true }
+    - { name: Status, kind: manyToOne, to: ShopOrderStatus, function: EntityStatus,
+        init: { from: Kind, valueFrom: StartStatus } }
+```
+
+* A create that leaves `Status` out takes `Kind.StartStatus`, read by the generated repository at
+  the moment of the create - every writer, not only the form. A create that sends a status keeps it.
+* With `lifecycle:`, the status the Kind names is the record's legal start: sent explicitly it saves,
+  any other status is refused (`A new Shop Order starts at PLACED, not at PAID`).
+* No Kind, or a Kind with no StartStatus, gives none: the status stays empty, and a `required:` one is
+  refused as missing. Such a record declares no start, so with `lifecycle:` any start stands.
+* An update that leaves the status out keeps it. The value is read on create only - changing the Kind
+  or its StartStatus later moves no existing order.
+* The forms are unchanged: there is still no status input, and the server decides.
+
+Refused when the intent is parsed: a `from` that is not a to-one of the entity (or points into another model), a
+`valueFrom` that is not a to-one of the Kind, a `valueFrom` onto another entity than the status
+relation's own, a seeded Kind whose StartStatus is not a seeded status, and `flag:` beside `from:`.
+
 ## function - presentation role
 
 Optional and authoritative when set; inferred from structure otherwise.
