@@ -104,6 +104,10 @@ export class ChatEndpoint {
 
 Reach the endpoint at `/websockets/stomp/chat`.
 
+## The user and the language of a message
+
+A message is handled for the user of the session that sent it, in the language that session was opened in: the user's **Region & Language** when the client connected, sent as `Accept-Language` on the handshake and negotiated against the languages the instance offers. A catalog message the handler resolves (`CheckMessages`) and a multilingual row it reads come in that language, and so does the event a write of the handler raises. A STOMP frame is not an HTTP request and carries no language of its own, so the handshake is where it is taken: a user who changes the language gets the new one on the next connection. A session opened without a language is handled in the default language.
+
 ## `.websocket` artefact
 
 A JSON descriptor pointing at a JS/TS handler module:
