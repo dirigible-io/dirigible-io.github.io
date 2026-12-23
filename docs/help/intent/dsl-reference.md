@@ -152,6 +152,8 @@ entities:
 # Stored form (string / text fields only), applied before the pattern reads it (see below):
 - { name: phone, type: string, length: 20, normalize: [strip: " -()"], pattern: '^\+[1-9][0-9]{6,14}$' }
 - { name: vatNumber, type: string, length: 20, unique: true, normalize: [trim, emptyToNull] }
+# A national phone number stored in its international form (0898 123 456 -> +359898123456):
+- { name: mobile, type: string, length: 50, normalize: [strip: " -.()", { phone: { default: "+359" } }], pattern: '^\+[1-9][0-9]{6,14}$' }
 # Static option filter - e.g. only stock-tracked products:
 - { name: Product, kind: manyToOne, to: Product, where: { Type: 1 } }
 # Which target rows the picker offers (see pickable below):
@@ -181,10 +183,11 @@ as for every field.
 
 `normalize` brings a text value to the form it is stored in before `pattern`, the length check and
 `checks` read it, so a strict pattern does not refuse the way people paste a value. The transforms
-are `trim`, `strip: "<characters>"` (removed wherever they occur), `upper`, `lower` and `emptyToNull`.
-They run in a fixed order, whatever order you list them in: trim, strip, the case fold, then
-`emptyToNull`. The generated repository applies them on every create and update (REST, client Java,
-workflows), and the generated controllers apply them before their checks.
+are `trim`, `strip: "<characters>"` (removed wherever they occur), `upper`, `lower`, `emptyToNull` and
+`phone: { default: "+359" }`. They run in a fixed order, whatever order you list them in: trim, strip,
+phone, the case fold, then `emptyToNull`. The generated repository applies them on every create and
+update (REST, client Java, workflows), the generated controllers apply them before their checks, and
+the generated forms apply them when the input loses focus.
 
 `emptyToNull` stores a blank result as NULL. "Blank" includes a no-break or zero-width space alone.
 Use it on an optional `unique` text field. The column's UNIQUE lets any number of rows hold NULL,
@@ -192,6 +195,14 @@ but it compares `''` like any other value, so without `emptyToNull` the second r
 a value is refused with 409. `pattern` skips the NULL and `requiredWhen` sees it as missing. The
 parser refuses `emptyToNull` on a `required` field, since a required field refuses a blank anyway.
 On SQL Server, a UNIQUE column admits only one NULL.
+
+`phone` lets people type a phone number the way they do where they live. A value that starts with
+`00` gets `+` in its place, and a value that starts with a single `0` gets the declared prefix in its
+place, so `0898 123-456`, `00359898123456` and `+359898123456` are all stored as `+359898123456`.
+Any other value is left as it is for `pattern` to judge: `+49 30 1234567` is stored as
+`+49301234567`, and `12345` is refused with the field's `patternMessage`. Quote the prefix, since
+YAML reads a bare `+359` as a number. The parser refuses `phone` without a `default`, with any other
+key, or with a prefix that is not `+` and one to four digits.
 
 A `required` field that also carries a default (`defaultValue`, or `init:` on a relation) is NOT
 demanded from the caller: the database default supplies the value, and create validation that also
