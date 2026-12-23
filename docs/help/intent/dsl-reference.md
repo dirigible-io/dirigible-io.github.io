@@ -3480,7 +3480,8 @@ dimensions through as `columns:` entries. The report's own `date`, `debit` and `
 union's columns and are left out. A member's `date:` may be `startOfYear(<field>)`, where the field
 is an integer: the row is dated the first day of that year. The opening columns then hold the
 register's rows dated before the window's From date, and opening + period = closing holds for every
-row. `correspondence:` and `cashAccounts:` are not combinable with a union.
+row. `correspondence:` and `cashAccounts:` are not combinable with a union, except `correspondence:` under
+`kind: ledger` (below).
 
 An account card (`kind: ledger`) may read the same union. `account:` names a to-one column every member
 passes through, and every member needs a primary key. Mark the register member `opening: true` (the same key as for a
@@ -3500,6 +3501,30 @@ reports:
       - { source: OpeningBalance, date: "startOfYear(year)", opening: true, debit: debit, credit: credit,
           columns: { account: account } }
     account: account
+```
+
+The card keeps its per-line columns over the union. A member's `columns:` entry may also name a field - its
+own (`note: note`) or one to-one hop away (`number: JournalEntry.number`) - instead of a to-one relation. Such
+a scalar column need not be mapped by every member: a member that does not map it reads it as empty (the
+register row shows no entry number and its own `documentNumber`), and the members that map it map fields of
+the same type. `correspondence:` lists each posted line's counter-accounts - the accounts on the other side of
+its journal entry - and is empty on a register row; exactly one member's `date:` may hang off a journal entry
+(the generator refuses the report otherwise). Over a union under `kind: balance` or `statement`,
+`correspondence:` is still refused.
+
+```yaml
+reports:
+  - name: AccountAnalysis
+    kind: ledger
+    union:
+      - { source: JournalEntryItem, date: JournalEntry.date, debit: debit, credit: credit,
+          columns: { account: Account, number: JournalEntry.number,
+                     documentNumber: JournalEntry.documentNumber, note: note } }
+      - { source: OpeningBalance, date: "startOfYear(year)", opening: true, debit: debit, credit: credit,
+          columns: { account: Account, documentNumber: documentNumber } }
+    account: account
+    columns: [source, number, documentNumber, note]
+    correspondence: account.number
 ```
 
 ```yaml
