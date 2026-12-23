@@ -3340,7 +3340,7 @@ process `decision` can branch on.
 | `set` | the to-one relation of the record the lookup fills |
 | `from` | the register entity (declared in this model) |
 | `match` | equality keys, `<registerProperty>: <recordProperty>`; at least one |
-| `between` | `start` / `end` are `date`/`timestamp` fields of the register (either may be omitted = open-ended), `value` the record's date the period must cover |
+| `between` | `start` / `end` are `date`/`timestamp` fields of the register (either may be omitted = open-ended), `value` the record's date the period must cover; `asOf: true` reads a dated series instead (below) |
 | `outcome` | optional `string` field of the record stamped `found` / `notFound` / `ambiguous` |
 | `found` / `notFound` / `ambiguous` | optional `{ setStatus: <id or name> }`; needs a `function: EntityStatus` relation on the record |
 
@@ -3388,6 +3388,33 @@ field has a `dependsOn` (the product's own price, say), the line dialog and the 
 when the Depends-On fires and show the covering row's value; the `dependsOn` value is the fallback
 where no row covers. So keep the `dependsOn` on the price - it is the default where the list has no
 row. A copied field without a `dependsOn` is filled on the save.
+
+### asOf - a dated series
+
+Exchange rates, price changes and tax-rate changes are a **dated series**, not a set of periods: one
+`CurrencyRate` row per currency per publication day, each in force until a newer one replaces it.
+Declared with `start` alone every older row is open-ended, so every lookup is `ambiguous`; with a
+hand-kept `end`, an invoice dated on a weekend or a holiday is `notFound`. `asOf: true` takes the
+newest row on or before the record's date (dirigible
+[#7916](https://github.com/eclipse-dirigible/dirigible/issues/7916)):
+
+```yaml
+resolves:
+  - name: invoiceRate
+    event: { onCreate: SalesInvoice }
+    set: currencyRate
+    from: CurrencyRate
+    match: { currency: currency }
+    between: { start: date, value: issuedOn, asOf: true }   # the newest row with start <= value
+    copy: { rate: rate }
+    outcome: rateResolution
+```
+
+With rates published on the 1st and the 15th, an invoice dated the 10th takes the 1st's rate, one
+dated the 15th the 15th's, and one dated before the 1st none (`notFound`). Two rates published on the
+same newest day are `ambiguous` - neither is picked. A row with no `start` is never a candidate.
+`asOf` needs `start` and refuses `end`. The generated handler and repository read the row with ONE
+query - `start <= value`, newest first, at most two rows - rather than loading the register.
 
 ## settlements - payment allocation
 
