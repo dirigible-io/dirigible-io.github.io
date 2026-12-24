@@ -85,6 +85,18 @@ tools:
     endpoint: custom.helpdesk.OldestOpenTickets
 ```
 
+A `read` and a `search` always answer the record's id, also when `fields` does not name it, so the
+assistant can go on from what it found. `find_tickets` called with `query: invoice` answers:
+
+```json
+{ "items": [ { "Id": 1, "Subject": "Invoice 2041 shows the wrong address", "Priority": "HIGH",
+               "Status": 1, "StatusLabel": "Open", "Customer": 1,
+               "CustomerLabel": "Northwind Traders", "OpenedOn": "2026-11-02" } ] }
+```
+
+The `Id` is the argument `ticket` reads the whole record by, and the one a
+[tool that proposes a change](#tools-that-change-data-propose) takes.
+
 A ticket is answered with the names of what it points at: `Customer` is the customer's id and
 `CustomerLabel` the name, and `Status` and `StatusLabel` the same, so the assistant needs no second
 call to say whose ticket it is. A person who may not read the customers gets an empty `CustomerLabel`.
