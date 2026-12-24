@@ -629,6 +629,69 @@ value the user chose, and re-applying the default on the next edit would silentl
 The to-one relation equivalent is `init: <seed id>`, which names a seeded record rather than a
 literal.
 
+## follows on a date - a date that follows another date
+
+An invoice is due the customer's payment days after its date, unless this one was agreed otherwise.
+`follows:` on a `date` field states that default:
+
+```yaml
+- name: Customer
+  fields:
+    - { name: dueDays, type: integer }
+- name: Invoice
+  fields:
+    - { name: date, type: date }
+    - { name: due,  type: date, follows: "addDays(date, Customer.dueDays)" }
+  relations:
+    - { name: Customer, kind: manyToOne, to: Customer }
+```
+
+The first operand is another `date` field of the entity. The second is the days: an integer field of
+the entity (`addDays(sentOn, graceDays)`) or of the record one of its to-one relations points at. The
+date operand may be a following date itself.
+
+**In the form** (the entity form and the document header) the due date appears as soon as the date and
+the customer are known, and moves when either changes, before save. A date the user enters stays;
+emptying the field makes it follow again on the next change.
+
+**On the server** the generated repository fills the date only when it arrives empty. A date that is
+sent is stored as sent.
+
+**An update that leaves the date out** (or sends `null`) keeps the stored one in two cases:
+
+- its inputs are unchanged: the date, and the days or the relation they are read through;
+- the stored date is the user's own: it differs from what the *stored* inputs give.
+
+Otherwise the date was computed, and it is computed again. For a customer with 10 days:
+
+| Stored invoice | Update | Due afterwards |
+| --- | --- | --- |
+| 1 March, due 11 March | `{ "Date": "2026-04-01", "Customer": 1 }` | 11 April |
+| 1 March, due 11 March | `{ "Date": null, "Customer": 1 }` | none |
+| 1 March, due 20 March, set by the user | `{ "Date": "2026-04-01", "Customer": 1 }` | 20 March |
+| 1 March, any due date | `{ "Date": "2026-04-01", "Customer": 1, "Due": "2026-04-05" }` | 5 April |
+
+Some consequences:
+
+- A date the user set that happens to equal the computed one counts as computed.
+- A change of the customer's days alone does not move the date of a stored invoice.
+- An ordinary field a `PUT` leaves out is written empty, so leaving `Date` or `Customer` out is a
+  changed input, and the computed due date is emptied with it.
+- A `required` date left without a value refuses the update with a `400` (`checks.fieldRequired`).
+- Days that the same write calculates (`calculatedOnCreate` / `calculatedOnUpdate`) are computed after
+  the date, which does not see them: a request without the days leaves an empty date empty and keeps a
+  stored one. Do not follow a calculated field.
+- Code that loads a record, moves its date and writes the same object back sends the stored due date
+  with it. Set the due date to `null` first to let it follow.
+
+The personal and partner forms and the line dialog of a document do not preview the date; the server
+fills it on their save. On an edit they send the stored date only when you set it in this edit or when
+its inputs did not change.
+
+`follows:` is refused at parse time on the primary key, on a generated field, and beside `readOnly`,
+`aggregate`, a calculated expression or action, `dependsOn`, `defaultValue`, `stampOn` or
+`fixedAfterCreate`.
+
 ## function - presentation role
 
 Optional and authoritative when set; inferred from structure otherwise.
