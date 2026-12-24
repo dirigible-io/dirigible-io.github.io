@@ -3814,6 +3814,11 @@ seeds:
 
 Row keys must match a field or relation name exactly (case-sensitive).
 
+A `date` is written `2026-11-02`, a `timestamp` `2026-11-02 10:30:00`, or `2026-11-02T10:30:00Z` for a
+moment in UTC. Quotes make no difference, and the day does not move with the server's time zone. A value
+that is not a valid date or timestamp for its field, such as `2026-02-30`, is refused by Generate with
+the seed and the field.
+
 ### stage - what a status means to the lifecycle
 
 A seed row of a **status nomenclature** (the target of a `function: EntityStatus` relation) should
@@ -4476,8 +4481,15 @@ controller (`.../<Entity>Controller/tools/<name>/{id}` and `.../tools/<name>`), 
 the report's controller. Each answers a typed result, so the assistant is told the shape of the
 answer, and a list is answered as `{ "items": [...] }`. Arguments and result properties carry the
 generated property names (`City`, `Country`). A search and a report answer 50 rows unless the caller
-asks for more (`limit`, 200 at most) and take an `offset` for the next page. A to-one relation is
-answered as the id of the record it points at.
+asks for more (`limit`, 200 at most) and take an `offset` for the next page.
+
+**Relations by name.** A `read` and a `search` answer a to-one relation as the id of the record it
+points at and, next to it, that record's label: `Customer: 1` with `CustomerLabel: "Northwind Traders"`.
+It is the label the relation's picker shows, in the caller's language when the target is
+[`multilingual`](#multilingual-translated-master-data), and nothing is declared for it. The
+label is empty for a person who may not read the target or see the field it is labelled by. A target
+whose label is `tools: false` has no label in any tool, and neither has a `subset` relation. For a
+target of another model, generate that model again first when it keeps its label out of tools.
 
 **Who may use a tool.** A tool that reads is governed by the read permission of what it reads: the roles of the
 entity's or the report's read gate (see [`permissions`](#permissions-roles-and-access-gates)). A

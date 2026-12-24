@@ -90,11 +90,16 @@ assistant can go on from what it found. `find_tickets` called with `query: invoi
 
 ```json
 { "items": [ { "Id": 1, "Subject": "Invoice 2041 shows the wrong address", "Priority": "HIGH",
-               "Status": 1, "Customer": 1, "OpenedOn": "2026-11-02" } ] }
+               "Status": 1, "StatusLabel": "Open", "Customer": 1,
+               "CustomerLabel": "Northwind Traders", "OpenedOn": "2026-11-02" } ] }
 ```
 
 The `Id` is the argument `ticket` reads the whole record by, and the one a
 [tool that proposes a change](#tools-that-change-data-propose) takes.
+
+A ticket is answered with the names of what it points at: `Customer` is the customer's id and
+`CustomerLabel` the name, and `Status` and `StatusLabel` the same, so the assistant needs no second
+call to say whose ticket it is. A person who may not read the customers gets an empty `CustomerLabel`.
 
 A `read`, a `search` and a `report` tool become operations of the entity's or the report's generated
 controller, governed by the read permission of what they read. A fifth kind, `aggregate` (not in the
@@ -262,20 +267,24 @@ public class Reprioritise {
   description, that the tool proposes and does not change.
 - **The confirmation runs it**, as the REST call of the person, with the roles they hold then. What
   the method answers or refuses is what the person is shown. A 2xx answer ends the proposal; a
-  refusal leaves it waiting, so the person can put right what stood in the way and confirm again.
+  refusal (4xx) leaves it waiting, so the person can put right what stood in the way and confirm
+  again. Refuse before anything is written: a method that fails (5xx, or an exception) may have made
+  the change, so its proposal is
+  [not confirmed again](/help/operate/assistants#an-interrupted-confirmation).
 - **`@Delete` is never a tool.** One proposal is one call of one operation.
 
 **What the person reads.** The page lists every value the proposal carries. To show labels in the
 person's language and what the record holds now, add a read at the tool's own path followed by
 `/review` that answers `org.eclipse.dirigible.sdk.mcp.ProposalReview` (the generated tools have
-one):
+one, which names the record it changes and shows a relation by the label of the record it points at -
+by its id where the person may not read that record):
 
 ```java
     @Get("/priority/{id}/review")
     @Roles("SupportAgent")
     public ProposalReview review(@PathParam("id") Integer id) {
         TicketEntity ticket = tickets.findById(id);
-        return ProposalReview.of(ticket.Subject)
+        return ProposalReview.ofRecord("Priority of", ticket.Subject, id)
                              .with("Priority", "Priority", ticket.Priority);
     }
 ```
@@ -283,6 +292,9 @@ one):
 It is called as the person when they open the proposal, and once when the proposal is made: a
 record that does not exist is refused at the call. A value the review does not describe is still
 shown, under its argument's name.
+
+`ofRecord` names the record by its label, or by its id when it has none. For a value that is an id,
+`with(name, label, current, currentText, proposedText)` shows the two texts in its place.
 
 **The change keeps its origin.** The call that proposed, the confirmation, a dismissal, a refusal
 and an expiry are in the tenant's record of calls, with the proposal's number. On an entity with

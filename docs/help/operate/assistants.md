@@ -129,7 +129,7 @@ disconnect one. The tenant's owner, administrators and operators also see:
 connection, access token, password, session), the assistant and its connection for a sign-in through
 the assistant, the application and the tool, the outcome (answered, failed, unknown tool, too many
 calls, result too large, and for a [proposal](#changes-an-assistant-proposes) proposed, confirmed,
-dismissed, refused, expired), the size of the result and the duration. **It never holds what the call
+dismissed, refused, expired, outcome not known), the size of the result and the duration. **It never holds what the call
 asked or what it answered.** A call that cannot be recorded has its result withheld. Records are kept
 `DIRIGIBLE_MCP_CALL_RECORD_RETENTION_DAYS` (90) days, and are deleted with the tenant and when a
 person is forgotten.
@@ -181,7 +181,10 @@ What the deployment guarantees:
   a request another site makes with that session is refused;
 - a proposal is confirmed exactly as it was stored, once. It cannot be edited;
 - a change the person may no longer make (a role taken away, a record that moved on, a failed
-  check) is refused at the confirmation with the application's own message;
+  check) is refused at the confirmation with the application's own message, and the proposal keeps
+  waiting;
+- a confirmation that was started is never run a second time, also when it was interrupted (see
+  [below](#an-interrupted-confirmation));
 - a proposal that is not confirmed within `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` (72) hours is
   removed, and so is every waiting proposal when its connection is ended, when assistant access is
   turned off, when the tenant is removed and when its person is forgotten.
@@ -193,8 +196,22 @@ holds everything that person may do, the application's REST API and the confirma
 Use the sign-in for assistants that run outside your control.
 :::
 
-**In the record of calls** a proposal is five outcomes, each with the proposal's number: proposed,
-confirmed, dismissed, refused (at the confirmation) and expired. The values are not recorded. Where
+### An interrupted confirmation
+
+A confirmation can be cut off after the application was asked to make the change: the instance was
+stopped, the connection to a database was lost, the application failed. The change may have been
+made or not, and confirming again could make it twice. Such a proposal therefore cannot be confirmed
+again. It stays on the **Proposals** page, marked **Outcome not known**, with the time it was
+confirmed. The person checks in the application whether the change was made and dismisses the
+proposal; if the change is missing, they ask the assistant to propose it again. A confirmation that
+is still running looks the same to a second window until it ends.
+
+A proposal left this way is removed `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` hours after it was
+confirmed.
+
+**In the record of calls** a proposal is six outcomes, each with the proposal's number: proposed,
+confirmed, dismissed, refused (at the confirmation), expired and outcome not known (the confirmation
+was interrupted, or the application failed). The values are not recorded. Where
 an entity keeps a change history, a confirmed change is recorded under the person and marked as
 proposed by an assistant.
 
