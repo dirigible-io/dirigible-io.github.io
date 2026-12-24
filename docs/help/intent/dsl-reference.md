@@ -243,9 +243,37 @@ equal to the computed one still follows and any other is the user's own.
 
 **On the server** the generated repository fills the relation only when it arrives empty: a REST
 create (or a `generates:` create-from) without `Parent` stores the found record, one with `Parent`
-keeps it, and an update that leaves it out keeps the stored one - so a following relation cannot be
-cleared, it follows again. The lookups by text run first, so `SettlementClass` above reads the
-parent just found. No match leaves the relation as it is.
+keeps it. The lookups by text run first, and a relation read through another one after it, so
+`SettlementClass` above reads the parent just found. No match leaves the relation as it is.
+
+**An update that leaves the relation out** (or sends `null`, as the form does when nothing matches)
+keeps the stored record in two cases:
+
+- the value it follows is unchanged;
+- the stored record is the user's own: it differs from what the *stored* value gives.
+
+Otherwise the record was followed, and it follows the changed value - to its new match, to the
+`otherwise:` record (below) or to none:
+
+| Stored account | Update | Parent afterwards |
+| --- | --- | --- |
+| `71235` under `7123`, its longest prefix | `{ "Number": "7Q123" }` | none |
+| `71235` under `7123`, its longest prefix | `{ "Number": "501" }` | `50` |
+| `71235` under `40`, picked by the user | `{ "Number": "7Q123" }` | `40` |
+| `71235` under any account | `{ "Number": "7Q123", "Parent": 12 }` | the account with id `12` |
+
+Some consequences:
+
+- A pick that happens to equal the match counts as followed.
+- When the lookup has moved on since the save (a closer prefix `71234` was added for `712345`), the
+  stored record no longer equals what its number gives. It counts as the user's own and is kept.
+- The user's own record cannot be cleared by an update, only replaced by another one.
+- An ordinary field a `PUT` leaves out is written empty, so leaving `Number` out is a changed number.
+- A `required` relation left without a record refuses the update with a `400`
+  (`checks.fieldRequired`).
+- Code that loads a record, changes its number and writes the same object back sends the stored
+  parent with it, and a record that is sent is always taken. Set the relation to `null` first to let
+  it follow.
 
 `follows:` is refused at parse time on anything but a same-model `manyToOne` / `oneToOne`, with an
 expression other than the three shapes, with operands of the wrong type (the text field must be a
@@ -272,7 +300,7 @@ modules refuse an account without a class. The object form names the record take
 of a row the model seeds (as `init:` takes one). The repository takes it whenever the relation would
 be written empty - no match, several matches for a `lookup`, an empty input - so the relation may be
 `required: true`. Nothing else changes: a record the request sends is stored, an update that leaves
-the relation out keeps the stored one, and the form shows the fallback under the same rule as any
+the relation out keeps or follows it as above, and the form shows the fallback under the same rule as any
 followed record (a record the user picks stays).
 
 An `otherwise` that is not among the rows the model seeds for the target is refused at parse time.
@@ -282,7 +310,7 @@ any reference to a missing record.
 
 ### A read-only following relation - `follows:` with `readOnly: true`
 
-A following relation is the user's to re-pick, and an update keeps it. Beside `readOnly: true` it is
+A following relation is the user's to re-pick, and an update keeps their pick. Beside `readOnly: true` it is
 derived instead - "the category is always the one the number's first digit names":
 
 ```yaml
