@@ -85,6 +85,10 @@ tools:
     endpoint: custom.helpdesk.OldestOpenTickets
 ```
 
+A ticket is answered with the names of what it points at: `Customer` is the customer's id and
+`CustomerLabel` the name, and `Status` and `StatusLabel` the same, so the assistant needs no second
+call to say whose ticket it is. A person who may not read the customers gets an empty `CustomerLabel`.
+
 A `read`, a `search` and a `report` tool become operations of the entity's or the report's generated
 controller, governed by the read permission of what they read. A fifth kind, `aggregate` (not in the
 sample), answers analytic questions over an entity without a report per question:

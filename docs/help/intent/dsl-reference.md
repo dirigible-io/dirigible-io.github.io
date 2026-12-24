@@ -4476,8 +4476,15 @@ controller (`.../<Entity>Controller/tools/<name>/{id}` and `.../tools/<name>`), 
 the report's controller. Each answers a typed result, so the assistant is told the shape of the
 answer, and a list is answered as `{ "items": [...] }`. Arguments and result properties carry the
 generated property names (`City`, `Country`). A search and a report answer 50 rows unless the caller
-asks for more (`limit`, 200 at most) and take an `offset` for the next page. A to-one relation is
-answered as the id of the record it points at.
+asks for more (`limit`, 200 at most) and take an `offset` for the next page.
+
+**Relations by name.** A `read` and a `search` answer a to-one relation as the id of the record it
+points at and, next to it, that record's label: `Customer: 1` with `CustomerLabel: "Northwind Traders"`.
+It is the label the relation's picker shows, in the caller's language when the target is
+[`multilingual`](#multilingual-translated-master-data), and nothing is declared for it. The
+label is empty for a person who may not read the target or see the field it is labelled by. A target
+whose label is `tools: false` has no label in any tool, and neither has a `subset` relation. For a
+target of another model, generate that model again first when it keeps its label out of tools.
 
 **Who may use a tool.** A tool that reads is governed by the read permission of what it reads: the roles of the
 entity's or the report's read gate (see [`permissions`](#permissions-roles-and-access-gates)). A
