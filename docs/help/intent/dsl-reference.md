@@ -269,11 +269,16 @@ Some consequences:
   stored record no longer equals what its number gives. It counts as the user's own and is kept.
 - The user's own record cannot be cleared by an update, only replaced by another one.
 - An ordinary field a `PUT` leaves out is written empty, so leaving `Number` out is a changed number.
+- A field the platform owns (`readOnly`, `number`) counts with its stored value: a request that leaves
+  it out, or sends another one, does not change it.
+- Do not follow a calculated field: it is computed after the lookup, which does not see it.
+- Records stored before this rule are not repaired. One left behind its number differs from what the
+  number gives, so it counts as the user's own until somebody picks another record.
 - A `required` relation left without a record refuses the update with a `400`
   (`checks.fieldRequired`).
 - Code that loads a record, changes its number and writes the same object back sends the stored
   parent with it, and a record that is sent is always taken. Set the relation to `null` first to let
-  it follow.
+  it follow. An `update` tool of the model leaves out a relation its proposal does not name.
 
 `follows:` is refused at parse time on anything but a same-model `manyToOne` / `oneToOne`, with an
 expression other than the three shapes, with operands of the wrong type (the text field must be a
