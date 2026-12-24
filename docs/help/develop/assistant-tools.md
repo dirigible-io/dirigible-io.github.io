@@ -255,7 +255,10 @@ public class Reprioritise {
   description, that the tool proposes and does not change.
 - **The confirmation runs it**, as the REST call of the person, with the roles they hold then. What
   the method answers or refuses is what the person is shown. A 2xx answer ends the proposal; a
-  refusal leaves it waiting, so the person can put right what stood in the way and confirm again.
+  refusal (4xx) leaves it waiting, so the person can put right what stood in the way and confirm
+  again. Refuse before anything is written: a method that fails (5xx, or an exception) may have made
+  the change, so its proposal is
+  [not confirmed again](/help/operate/assistants#an-interrupted-confirmation).
 - **`@Delete` is never a tool.** One proposal is one call of one operation.
 
 **What the person reads.** The page lists every value the proposal carries. To show labels in the
