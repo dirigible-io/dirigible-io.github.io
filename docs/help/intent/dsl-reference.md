@@ -4467,7 +4467,7 @@ tools:
 | `create`, `update`, `action` | the tool proposes a change its person confirms in the application. See [tools that propose a change](#create-update-action-tools-that-propose-a-change) |
 | `by` | on a `search`: fields and to-one relations a caller may narrow by, each an optional exact-match argument |
 | `text` | on a `search`: `string` / `text` fields the `query` argument is looked for in, whatever its case |
-| `fields` | on a `read` or a `search`: the fields and to-one relations a record is answered with. Absent, every one not kept out of tools. On a `create` and an `update`: required, what the tool may write |
+| `fields` | on a `read` or a `search`: the fields and to-one relations a record is answered with beside its `id`, which is always answered. Absent, every one not kept out of tools. On a `create` and an `update`: required, what the tool may write |
 
 A tool declares exactly one of `read`, `search`, `aggregate`, `report`, `endpoint`, `create`, `update` and `action`.
 

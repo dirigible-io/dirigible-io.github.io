@@ -85,6 +85,17 @@ tools:
     endpoint: custom.helpdesk.OldestOpenTickets
 ```
 
+A `read` and a `search` always answer the record's id, also when `fields` does not name it, so the
+assistant can go on from what it found. `find_tickets` called with `query: invoice` answers:
+
+```json
+{ "items": [ { "Id": 1, "Subject": "Invoice 2041 shows the wrong address", "Priority": "HIGH",
+               "Status": 1, "Customer": 1, "OpenedOn": "2026-11-02" } ] }
+```
+
+The `Id` is the argument `ticket` reads the whole record by, and the one a
+[tool that proposes a change](#tools-that-change-data-propose) takes.
+
 A `read`, a `search` and a `report` tool become operations of the entity's or the report's generated
 controller, governed by the read permission of what they read. A fifth kind, `aggregate` (not in the
 sample), answers analytic questions over an entity without a report per question:
