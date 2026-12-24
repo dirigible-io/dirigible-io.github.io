@@ -257,14 +257,15 @@ public class Reprioritise {
 **What the person reads.** The page lists every value the proposal carries. To show labels in the
 person's language and what the record holds now, add a read at the tool's own path followed by
 `/review` that answers `org.eclipse.dirigible.sdk.mcp.ProposalReview` (the generated tools have
-one):
+one, which names the record it changes and shows a relation by the label of the record it points at -
+by its id where the person may not read that record):
 
 ```java
     @Get("/priority/{id}/review")
     @Roles("SupportAgent")
     public ProposalReview review(@PathParam("id") Integer id) {
         TicketEntity ticket = tickets.findById(id);
-        return ProposalReview.of(ticket.Subject)
+        return ProposalReview.ofRecord("Priority of", ticket.Subject, id)
                              .with("Priority", "Priority", ticket.Priority);
     }
 ```
@@ -272,6 +273,9 @@ one):
 It is called as the person when they open the proposal, and once when the proposal is made: a
 record that does not exist is refused at the call. A value the review does not describe is still
 shown, under its argument's name.
+
+`ofRecord` names the record by its label, or by its id when it has none. For a value that is an id,
+`with(name, label, current, currentText, proposedText)` shows the two texts in its place.
 
 **The change keeps its origin.** The call that proposed, the confirmation, a dismissal, a refusal
 and an expiry are in the tenant's record of calls, with the proposal's number. On an entity with
