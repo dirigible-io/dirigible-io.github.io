@@ -3475,6 +3475,12 @@ reports:
 In `filter:`, reference relations via `relation.field` (translated to a JOIN); a bare relation
 name passes into the SQL untranslated.
 
+A **balance report** (`kind: balance`) reads the lines dated up to the **To** date, that day included:
+the history before the **From** date for the opening totals, the window for the period. Later lines are
+not read, so an account whose only entries are after the window is not listed. It is not counted or
+exported either. An application generated before this rule shows such an account as a row of zeros
+until it is regenerated.
+
 ### parameters - user-set inputs
 
 A report is often read for a period, a threshold or a name the reader chooses. `filter:` cannot do
