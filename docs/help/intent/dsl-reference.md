@@ -280,8 +280,13 @@ expression other than the three shapes, with operands of the wrong type (the tex
 string; `longestPrefix` compares a string field, `lookup` a string or integer one), with a path that
 does not end at the relation's own target, and on a relation the platform fills another way:
 cross-model, `function: EntityStatus`, `composition`, `personal`, `partner`, `owner`, a calculated
-action, `dependsOn`, `fixedAfterCreate`, `fixedWhenReferenced`, `init` and a `subset`. The personal
-and partner forms do not preview it; the server fills it on their save.
+action, `dependsOn`, `fixedAfterCreate`, `fixedWhenReferenced`, `init` and a `subset`.
+
+The personal and partner forms and the line dialog of a document do not preview the relation; the
+server fills it on their save. On an edit they show the stored record, and send it only when you
+picked it in this edit or when the field it follows did not change. Otherwise they send the relation
+empty and the update rule above decides. When a `required` relation finds no match, the save is
+refused, the form marks the relation and shows it empty, and you pick a record.
 
 ### A fallback when nothing matches - `follows: { of, otherwise }`
 
