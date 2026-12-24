@@ -3814,6 +3814,11 @@ seeds:
 
 Row keys must match a field or relation name exactly (case-sensitive).
 
+A `date` is written `2026-11-02`, a `timestamp` `2026-11-02 10:30:00`, or `2026-11-02T10:30:00Z` for a
+moment in UTC. Quotes make no difference, and the day does not move with the server's time zone. A value
+that is not a valid date or timestamp for its field, such as `2026-02-30`, is refused by Generate with
+the seed and the field.
+
 ### stage - what a status means to the lifecycle
 
 A seed row of a **status nomenclature** (the target of a `function: EntityStatus` relation) should
