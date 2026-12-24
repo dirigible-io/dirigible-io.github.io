@@ -35,6 +35,11 @@ sign-in is not offered.
 A person the roles leave out is answered 403, with an error the assistant can explain. The switch
 records who changed it and when.
 
+The page saves through `PUT /services/security/mcp/access` with `{ "enabled": true, "roles": [...] }`,
+which a script of an owner, an administrator or an operator may call too. A request without `roles`
+keeps the roles the tenant is limited to, so turning the switch alone never changes who is admitted.
+An explicit list replaces them, and `"roles": []` lifts the limit.
+
 **Turning access off ends every connection** of an assistant in the tenant: the next call of each is
 refused, and turning access on again does not bring them back - each person connects again.
 
@@ -146,6 +151,10 @@ Zero or less means no limit. A call over a limit is refused with a sentence the 
 in the person's language. Each instance counts its own calls, so behind a load balancer the limits
 apply per instance.
 
+A call of a tool that does not exist counts against the same limits, and over a limit it is refused
+like any other call. Refused calls are not counted and do not fill the record of calls: it takes at
+most one "too many calls" row of a person a minute, however many calls were refused in that minute.
+
 **Grouped numbers.** A tool that counts, sums and averages records
 ([`aggregate`](/help/intent/dsl-reference#aggregate-counts-sums-and-averages-by-what-the-call-chooses))
 has two limits of its own:
@@ -183,6 +192,9 @@ What the deployment guarantees:
 - a change the person may no longer make (a role taken away, a record that moved on, a failed
   check) is refused at the confirmation with the application's own message, and the proposal keeps
   waiting;
+- a proposal is written in full or not at all: one that carries a value for a field the person
+  may not write (a [`visibleTo`](/help/intent/dsl-reference#visibleto-role-scoped-fields) field of a
+  generated application) is refused as a whole with a message naming the field, and keeps waiting;
 - a confirmation that was started is never run a second time, also when it was interrupted (see
   [below](#an-interrupted-confirmation));
 - a proposal that is not confirmed within `DIRIGIBLE_MCP_PROPOSAL_EXPIRY_HOURS` (72) hours is
@@ -211,7 +223,8 @@ confirmed.
 
 **In the record of calls** a proposal is six outcomes, each with the proposal's number: proposed,
 confirmed, dismissed, refused (at the confirmation), expired and outcome not known (the confirmation
-was interrupted, or the application failed). The values are not recorded. Where
+was interrupted, or the application failed). The values are not recorded. A proposal that is
+refused again and again adds at most one "refused" row a minute. Where
 an entity keeps a change history, a confirmed change is recorded under the person and marked as
 proposed by an assistant.
 
