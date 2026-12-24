@@ -211,6 +211,155 @@ migrations - keeps the UUID it carries.
 A header-mediated `dependsOn` copies once, when a NEW line is opened - an existing line is never
 re-copied, so changing the header later leaves already-entered lines untouched.
 
+## follows on a relation - a to-one that follows a lookup
+
+An account `5081` belongs under `508`, which belongs under `50`; its category is named by its first
+digit; it takes its parent's settlement class unless told otherwise. `dependsOn` cannot say that: it
+copies from a record the user has already picked, and on a relation it is the filter cascade (the
+option list narrows, so the user can no longer pick another record). A `calculatedActionOnCreate`
+fills the relation once, on the server, and the form shows it empty until the record is reopened.
+`follows:` on a to-one relation finds the record from what the user types:
+
+```yaml
+- name: Account
+  fields:
+    - { name: number, type: string, length: 20 }
+  relations:
+    - { name: Parent,          kind: manyToOne, to: Account,         follows: "longestPrefix(number)" }
+    - { name: Category,        kind: manyToOne, to: Category,        follows: "lookup(id, substring(number, 1, 1))" }
+    - { name: SettlementClass, kind: manyToOne, to: SettlementClass, follows: "Parent.SettlementClass" }
+```
+
+- `longestPrefix(<text field>[, <target field>])` - the target whose field (the one named like the
+  text field, unless a second operand names another) holds the longest PROPER prefix of the text, so
+  a row never follows itself.
+- `lookup(<target field>, <text field>)` or
+  `lookup(<target field>, substring(<text field>, <from>, <length>))` - the one target whose string
+  or integer field equals the text, or the part of it that starts at the 1-based `<from>`. None or
+  several is no match: the server never picks one of several.
+- `<to-one>.<to-one>` - the record another to-one of the entity points at, through a to-one of that
+  record. It keeps the whole option list, unlike a `dependsOn` filter.
+
+**In the form** (the entity form and the document header) the record is selected in the picker as
+soon as the text is known and moves when it changes, before save. A record the user picks stays;
+emptying the relation makes it follow again on the next change. Opening a stored record, a relation
+equal to the computed one still follows and any other is the user's own.
+
+**On the server** the generated repository fills the relation only when it arrives empty: a REST
+create (or a `generates:` create-from) without `Parent` stores the found record, one with `Parent`
+keeps it. The lookups by text run first, and a relation read through another one after it, so
+`SettlementClass` above reads the parent just found. No match leaves the relation as it is.
+
+**An update that leaves the relation out** (or sends `null`, as the form does when nothing matches)
+keeps the stored record in two cases:
+
+- the value it follows is unchanged;
+- the stored record is the user's own: it differs from what the *stored* value gives.
+
+Otherwise the record was followed, and it follows the changed value - to its new match, to the
+`otherwise:` record (below) or to none:
+
+| Stored account | Update | Parent afterwards |
+| --- | --- | --- |
+| `71235` under `7123`, its longest prefix | `{ "Number": "7Q123" }` | none |
+| `71235` under `7123`, its longest prefix | `{ "Number": "501" }` | `50` |
+| `71235` under `40`, picked by the user | `{ "Number": "7Q123" }` | `40` |
+| `71235` under any account | `{ "Number": "7Q123", "Parent": 12 }` | the account with id `12` |
+
+Some consequences:
+
+- A pick that happens to equal the match counts as followed.
+- When the lookup has moved on since the save (a closer prefix `71234` was added for `712345`), the
+  stored record no longer equals what its number gives. It counts as the user's own and is kept.
+- The user's own record cannot be cleared by an update, only replaced by another one.
+- An ordinary field a `PUT` leaves out is written empty, so leaving `Number` out is a changed number.
+- A field the platform owns (`readOnly`, `number`) counts with its stored value: a request that leaves
+  it out, or sends another one, does not change it.
+- Do not follow a calculated field: it is computed after the lookup, which does not see it.
+- Records stored before this rule are not repaired. One left behind its number differs from what the
+  number gives, so it counts as the user's own until somebody picks another record.
+- A `required` relation left without a record refuses the update with a `400`
+  (`checks.fieldRequired`).
+- Code that loads a record, changes its number and writes the same object back sends the stored
+  parent with it, and a record that is sent is always taken. Set the relation to `null` first to let
+  it follow. An `update` tool of the model leaves out a relation its proposal does not name.
+
+`follows:` is refused at parse time on anything but a same-model `manyToOne` / `oneToOne`, with an
+expression other than the three shapes, with operands of the wrong type (the text field must be a
+string; `longestPrefix` compares a string field, `lookup` a string or integer one), with a path that
+does not end at the relation's own target, and on a relation the platform fills another way:
+cross-model, `function: EntityStatus`, `composition`, `personal`, `partner`, `owner`, a calculated
+action, `dependsOn`, `fixedAfterCreate`, `fixedWhenReferenced`, `init` and a `subset`.
+
+The personal and partner forms and the line dialog of a document do not preview the relation; the
+server fills it on their save. On an edit they show the stored record, and send it only when you
+picked it in this edit or when the field it follows did not change. Otherwise they send the relation
+empty and the update rule above decides. When a `required` relation finds no match, the save is
+refused, the form marks the relation and shows it empty, and you pick a record.
+
+### A fallback when nothing matches - `follows: { of, otherwise }`
+
+An account without a parent has no class to follow, and the relation stays empty - while other
+modules refuse an account without a class. The object form names the record taken instead:
+
+```yaml
+- name: SettlementClass
+  kind: manyToOne
+  to: SettlementClass
+  required: true
+  follows: { of: Parent.SettlementClass, otherwise: None }
+```
+
+`of` is any of the three shapes; `otherwise` is a row of the relation's target, by id or by the name
+of a row the model seeds (as `init:` takes one). The repository takes it whenever the relation would
+be written empty - no match, several matches for a `lookup`, an empty input - so the relation may be
+`required: true`. Nothing else changes: a record the request sends is stored, an update that leaves
+the relation out keeps or follows it as above, and the form shows the fallback under the same rule as any
+followed record (a record the user picks stays).
+
+An `otherwise` that is not among the rows the model seeds for the target is refused at parse time.
+When the target is seeded elsewhere the id cannot be checked there; a write that falls back to a row
+that does not exist is answered `400` by the reference check (`checks.fieldReferenceMissing`), like
+any reference to a missing record.
+
+### A read-only following relation - `follows:` with `readOnly: true`
+
+A following relation is the user's to re-pick, and an update keeps their pick. Beside `readOnly: true` it is
+derived instead - "the category is always the one the number's first digit names":
+
+```yaml
+- name: Category
+  kind: manyToOne
+  to: Category
+  required: true
+  readOnly: true
+  follows: "lookup(id, substring(number, 1, 1))"
+```
+
+**In the form** the picker is disabled. The entity form and the document header fill it as the
+number is typed and empty it when no category corresponds to the number; the personal and partner
+forms show it disabled and empty until the save.
+
+**On the server** the generated repository computes it again on every create and every update and
+never takes the value a request carries, so a renumbering moves the category. The derivation is in
+the repository, not in the REST controller: an import, a `generates:` create-from, a posting, a
+schedule and a workflow write (`updateWithoutEvent`) derive it like a form save. The targeted column
+writes (`updateProperty`, `updateProperties`) write the columns they are given and derive nothing.
+
+A derived relation may be `required: true` (a plain `readOnly` relation may not). When nothing
+matches and no `otherwise` is named, the save is refused with a `400` about the field to correct,
+from the catalog and in the user's language:
+
+| Shape | `messageKey` | `field` | en-US text |
+| ----- | ------------ | ------- | ---------- |
+| `longestPrefix`, `lookup` | `checks.fieldFollowsNoMatch` | the typed field | No Category corresponds to the 'Number' 9000 |
+| `<to-one>.<to-one>` | `checks.fieldFollowsNone` | the relation read through | The selected 'Parent' has no Settlement Class |
+
+When the input itself is missing the refusal is the ordinary `checks.fieldRequired`. A derived
+relation that is optional and finds nothing is stored empty; one that names an `otherwise` takes it
+and never refuses. The field a derived relation follows must be one a caller sets: a `readOnly` or
+`number:` field is refused at parse time.
+
 ## pickable - which target rows a picker offers
 
 A to-one's dropdown used to render every target row the same way, and most rules about WHICH row
