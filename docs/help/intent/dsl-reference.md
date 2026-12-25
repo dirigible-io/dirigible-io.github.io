@@ -3480,8 +3480,8 @@ dimensions through as `columns:` entries. The report's own `date`, `debit` and `
 union's columns and are left out. A member's `date:` may be `startOfYear(<field>)`, where the field
 is an integer: the row is dated the first day of that year. The opening columns then hold the
 register's rows dated before the window's From date, and opening + period = closing holds for every
-row. `correspondence:` and `cashAccounts:` are not combinable with a union, except `correspondence:` under
-`kind: ledger` (below).
+row. `cashAccounts:` is not combinable with a union; `correspondence:` is, under `kind: ledger` and
+`kind: balance` (below).
 
 An account card (`kind: ledger`) may read the same union. `account:` names a to-one column every member
 passes through, and every member needs a primary key. Mark the register member `opening: true` (the same key as for a
@@ -3509,8 +3509,7 @@ a scalar column need not be mapped by every member: a member that does not map i
 register row shows no entry number and its own `documentNumber`), and the members that map it map fields of
 the same type. `correspondence:` lists each posted line's counter-accounts - the accounts on the other side of
 its journal entry - and is empty on a register row; exactly one member's `date:` may hang off a journal entry
-(the generator refuses the report otherwise). Over a union under `kind: balance` or `statement`,
-`correspondence:` is still refused.
+(the generator refuses the report otherwise).
 
 ```yaml
 reports:
@@ -3526,6 +3525,29 @@ reports:
     columns: [source, number, documentNumber, note]
     correspondence: account.number
 ```
+
+The general ledger - `kind: balance` with `correspondence:` - reads the same union. Each posted line is split over
+the counter-accounts of its journal entry in proportion to their amounts, as over one source; a register row
+belongs to no entry, so its amounts stay whole in the row with an empty counter-account, where a line whose entry
+has nothing on the counter side is too. Each account's rows add up to the trial balance over the same union, and an
+account only the register knows is listed. As for the account card, exactly one member's `date:` hangs off a
+journal entry and every member needs a primary key. A member's `filter:` also narrows the counter side its lines
+are split over; the report's own `filter:` does not.
+
+```yaml
+reports:
+  - name: GeneralLedger
+    kind: balance
+    union:
+      - { source: JournalEntryItem, date: journalEntry.entryDate, debit: debit, credit: credit,
+          columns: { account: account } }
+      - { source: OpeningBalance, date: "startOfYear(year)", opening: true, debit: debit, credit: credit,
+          columns: { account: account } }
+    dimensions: [account.code]
+    correspondence: account.code
+```
+
+The trial balance:
 
 ```yaml
 reports:
