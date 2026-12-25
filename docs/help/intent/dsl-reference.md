@@ -4565,7 +4565,7 @@ tools:
 
 | Key | Meaning |
 | --- | --- |
-| `dimensions` | required. The members of the entity a call may group by: a `date` / `timestamp` field (by period), a to-one relation (a group per target, named by its label), or a `string` / `integer` / `long` / `boolean` / `uuid` / `month` / `week` field (a group per value) |
+| `dimensions` | required. The members of the entity a call may group by: a `date` / `timestamp` field (by period), a to-one relation (a group per target, named by its label, or by its id for a caller who may not read the target), or a `string` / `integer` / `long` / `boolean` / `uuid` / `month` / `week` field (a group per value) |
 | `measures` | `sum(<field>)` and `avg(<field>)` over a numeric field of the entity. The number of records in a group is always answered, so `count(*)` is not declared |
 | `date` | the `date` / `timestamp` field the `from` and `to` arguments narrow the records by. Without it the tool has no window |
 | `minGroup` | the fewest records a group is answered with. Absent, the deployment's `DIRIGIBLE_MCP_AGGREGATE_MIN_GROUP_SIZE` (5) |
@@ -4593,7 +4593,8 @@ carries the dimensions it was grouped by, `Count` and the measures:
 A period is named `2026-03-14`, `2026-W11`, `2026-03`, `2026-Q1` or `2026`, and groups by a period
 come in the order of time. Other groups come the largest first. A to-one relation is grouped by
 the record it points at, so two customers of one name are two groups, each named by the customer's
-label (in the caller's language for a multilingual entity).
+label (in the caller's language for a multilingual entity). A caller who may read the invoices and not
+the customers gets the same groups, each with the customer's id in place of the name.
 
 **A small group is not answered.** A group of fewer records than the minimum is left out of the
 answer, so a number cannot be read as one person's value, and `smallGroupsLeftOut` says that it
