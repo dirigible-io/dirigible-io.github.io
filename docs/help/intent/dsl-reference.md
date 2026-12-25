@@ -4454,6 +4454,7 @@ tools:
     description: Reads one customer by its id.
     read: Customer
   - name: find_customers
+    title: Find customers
     description: Finds customers by their city, their country or a part of their name.
     search: Customer
     by: [city, country]
@@ -4471,6 +4472,7 @@ tools:
 | Key | Meaning |
 | --- | --- |
 | `name` | required. Lower snake case (`find_customers`), at most 64 characters, unique in the intent |
+| `title` | what a person reads for the tool where their assistant lists it or asks to use it - a few words, in the language of the application's people; absent, the `name` written as words |
 | `description` | required. What the tool answers and when to use it, written for the model that chooses it |
 | `read` | an entity of this intent: the tool answers one record by its `id` |
 | `search` | an entity of this intent: the tool answers a page of its records |
@@ -4510,8 +4512,14 @@ the REST API. There is no permission token for a tool.
 and `action` propose a change that waits until its person confirms it in the application: see
 [tools that propose a change](#create-update-action-tools-that-propose-a-change).
 
+**`title`.** The assistant shows a person the tools it may use and asks before it uses one. `title` is
+what the person reads there, in one language, as written. Without it the title is the tool's name
+written as words: `find_customers` reads "Find customers". At the endpoint of every application the
+title is followed by the project, "Find customers (shop)", so two applications' tools of one title are
+told apart. The name a tool is called by is unchanged.
+
 **`endpoint`.** The class is scaffolded once under `custom/` as a controller with one read
-operation carrying the tool's name and description, and is yours from then on: declare its
+operation carrying the tool's name, title and description, and is yours from then on: declare its
 arguments as query parameters and answer a record.
 Use it when the answer needs logic the model does not express. One tool per class.
 
@@ -4525,9 +4533,9 @@ on the class. The application is generated all the same.
 
 ::: warning The assistant is shown what the class says
 Generate never rewrites a class under `custom/`, and the Model Context Protocol endpoint lists a tool
-from the `@Tool` annotation of the code. So a `name` or a `description` changed only in the intent
-does not reach an assistant. Generate tells you when the two differ: a warning names the tool, the
-class and both descriptions (or says that the class declares no tool of that name). Change the
+from the `@Tool` annotation of the code. So a `name`, a `title` or a `description` changed only in
+the intent does not reach an assistant. Generate tells you when the two differ: a warning names the
+tool, the class and both texts (or says that the class declares no title, or no tool of that name). Change the
 `@Tool` in the class to match.
 
 Who may call the tool is the class's too: the `@Roles` of the operation, or of the class when the
@@ -4537,8 +4545,8 @@ lists (or that the class carries no `@Roles`). Change the `@Roles` in the class 
 class keeps in constants are not compared.
 :::
 
-Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
-`description`, none or more than one of the kinds, an unknown entity or report, an entity of
+Refused at parse: a missing or duplicate `name`, a name outside the pattern, an empty `title`, a
+missing `description`, none or more than one of the kinds, an unknown entity or report, an entity of
 another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
 endpoint tool, an unknown member, a `text` member that is not a `string` or `text` field, a subset
 relation in `by`, an `endpoint` outside `custom.`, `roles` on a tool that is not an `endpoint`, an

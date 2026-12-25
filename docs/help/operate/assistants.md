@@ -242,7 +242,7 @@ not the deployment's. Decide on that before you turn access on.
 
 **What leaves, to the assistant:**
 
-- the list of tools the person may use: their names, their descriptions and the schemas of their
+- the list of tools the person may use: their names, their titles, their descriptions and the schemas of their
   arguments and answers, which name the fields and carry the descriptions the developer wrote;
 - the answer of every call the assistant makes: the records, rows and values the tool returns for
   that person.
