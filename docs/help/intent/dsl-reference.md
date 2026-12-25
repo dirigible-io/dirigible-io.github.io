@@ -4465,6 +4465,7 @@ tools:
   - name: top_customers
     description: The customers worth a call this week.
     endpoint: custom.tools.TopCustomers
+    roles: [Sales]
 ```
 
 | Key | Meaning |
@@ -4476,6 +4477,7 @@ tools:
 | `aggregate` | an entity of this intent: the tool answers its records counted, summed and averaged, grouped by what the call chooses. See [aggregate](#aggregate-counts-sums-and-averages-by-what-the-call-chooses) |
 | `report` | a report of this intent: the tool answers its rows, the report's parameters as arguments |
 | `endpoint` | a class under `custom.` that answers the tool, scaffolded once |
+| `roles` | on an `endpoint` - the roles one of which a caller holds, each declared in [`permissions`](#permissions-roles-and-access-gates); absent, the class's own `@Roles` alone decides |
 | `create`, `update`, `action` | the tool proposes a change its person confirms in the application. See [tools that propose a change](#create-update-action-tools-that-propose-a-change) |
 | `by` | on a `search`: fields and to-one relations a caller may narrow by, each an optional exact-match argument |
 | `text` | on a `search`: `string` / `text` fields the `query` argument is looked for in, whatever its case |
@@ -4510,8 +4512,16 @@ and `action` propose a change that waits until its person confirms it in the app
 
 **`endpoint`.** The class is scaffolded once under `custom/` as a controller with one read
 operation carrying the tool's name and description, and is yours from then on: declare its
-arguments as query parameters, answer a record, and name the roles that may call it with `@Roles`.
+arguments as query parameters and answer a record.
 Use it when the answer needs logic the model does not express. One tool per class.
+
+**`roles` on an `endpoint`.** The other kinds are offered to who may read, or write, what they are
+over. An endpoint tool reads nothing the intent declares, so it names its own roles: `roles: [Sales]`
+is scaffolded as `@Roles({"Sales"})` on the class's operation, and only a person holding one of the
+roles is listed the tool and answered by it. Each role is declared in `permissions`. Without `roles`
+the scaffold carries no `@Roles`: every person signed in to the tenant is offered the tool and may
+call it, and Generate says so in a warning on every run until the tool has roles, in the intent or
+on the class. The application is generated all the same.
 
 ::: warning The assistant is shown what the class says
 Generate never rewrites a class under `custom/`, and the Model Context Protocol endpoint lists a tool
@@ -4519,14 +4529,21 @@ from the `@Tool` annotation of the code. So a `name` or a `description` changed 
 does not reach an assistant. Generate tells you when the two differ: a warning names the tool, the
 class and both descriptions (or says that the class declares no tool of that name). Change the
 `@Tool` in the class to match.
+
+Who may call the tool is the class's too: the `@Roles` of the operation, or of the class when the
+operation has none, is the one check behind both the tool list and the call. `roles` changed only in
+the intent admit nobody new and refuse nobody: Generate warns, naming the tool, the class and both
+lists (or that the class carries no `@Roles`). Change the `@Roles` in the class to match. Roles the
+class keeps in constants are not compared.
 :::
 
 Refused at parse: a missing or duplicate `name`, a name outside the pattern, a missing
 `description`, none or more than one of the kinds, an unknown entity or report, an entity of
 another model or an extension entity, `by` / `text` outside a `search`, `fields` on a report or an
 endpoint tool, an unknown member, a `text` member that is not a `string` or `text` field, a subset
-relation in `by`, an `endpoint` outside `custom.`, and what the tools that propose a change refuse
-(below).
+relation in `by`, an `endpoint` outside `custom.`, `roles` on a tool that is not an `endpoint`, an
+empty `roles`, a role listed twice or one `permissions` does not declare, and what the tools that
+propose a change refuse (below).
 
 ### aggregate - counts, sums and averages by what the call chooses
 

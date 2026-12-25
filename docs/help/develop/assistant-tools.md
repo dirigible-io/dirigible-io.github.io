@@ -83,6 +83,7 @@ tools:
   - name: oldest_open_tickets
     description: The tickets that are still open, the longest waiting first.
     endpoint: custom.helpdesk.OldestOpenTickets
+    roles: [SupportAgent]
 ```
 
 A `read` and a `search` always answer the record's id, also when `fields` does not name it, so the
@@ -120,7 +121,8 @@ five records is not answered, so a number is never one person's. The arguments, 
 the minimum are under
 [`aggregate`](/help/intent/dsl-reference#aggregate-counts-sums-and-averages-by-what-the-call-chooses). An `endpoint` tool is a class under
 `custom/` that Generate scaffolds once and never rewrites - the `@Tool` of that class, described
-below, is what an assistant is shown. `tools: false` keeps a field or a to-one relation out of every
+below, is what an assistant is shown. Its `roles` are scaffolded as the `@Roles` of that class's
+operation, and Generate warns when the two differ or when the tool has no role at all. `tools: false` keeps a field or a to-one relation out of every
 tool, while the application's pages and REST API keep it. The keys, what is generated and what is
 refused are in the DSL reference, under
 [`tools`](/help/intent/dsl-reference#tools-what-the-application-offers-to-assistants) and
