@@ -1763,6 +1763,11 @@ exposing it.
   the caller without the fields those records' own entities withhold from them, including records
   reached through the other model's own relations. A project generated before this rule answers
   this way from its next Generate.
+- **List columns over child rows** - a list column that shows a record's child rows
+  (`list: [name, skills.skill]`) comes back `null` for a caller who may not read what it shows: the
+  child's field, or the label of the record the child points at. The same goes for a caller without
+  the permission to read the child entity or that record. An empty list still means a record without
+  child rows. A project generated before this rule answers this way from its next Generate.
 - **Change history** - a `history: true` entity leaves the field's entries out of the trail for
   that caller; it records the before/after of every write, so it would otherwise hand out exactly
   what the record withholds.
