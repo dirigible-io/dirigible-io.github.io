@@ -231,6 +231,13 @@ tools:
 what is refused are under
 [tools that propose a change](/help/intent/dsl-reference#create-update-action-tools-that-propose-a-change).
 
+A generated proposal is written in full or not at all. When `fields` lists a
+[`visibleTo`](/help/intent/dsl-reference#visibleto-role-scoped-fields) field and a proposal carries a
+value for it, a person holding none of the field's roles is refused the whole proposal at the
+confirmation, with a 409 naming the field, and the proposal keeps waiting. An application generated
+earlier has this from its next Generate. In a hand-written tool the rule is yours to keep: refuse,
+before anything is written, a value the person may not set.
+
 In Java, the verb decides: `@Tool` on a `@Post` or a `@Put` proposes.
 
 ```java

@@ -1755,7 +1755,14 @@ exposing it.
   controller *and* on the `personal` / `partner` ones (owning the record is not the same as being
   allowed to see every column of it).
 - **Writes** - a create drops the value, an update keeps the stored one. No error: the field simply
-  is not the caller's to set.
+  is not the caller's to set. The one exception is a
+  [proposal of an assistant's tool](#create-update-action-tools-that-propose-a-change): its person
+  reviewed every value, so a proposal carrying a value they may not write is refused as a whole.
+- **Records of another model** - a [printout](/help/intent/printing) that reads records of another
+  model, and a [create-from](#generates-create-from) whose target is in another model, always answer
+  the caller without the fields those records' own entities withhold from them, including records
+  reached through the other model's own relations. A project generated before this rule answers
+  this way from its next Generate.
 - **Change history** - a `history: true` entity leaves the field's entries out of the trail for
   that caller; it records the before/after of every write, so it would otherwise hand out exactly
   what the record withholds.
@@ -4576,6 +4583,13 @@ answer, so a number cannot be read as one person's value, and `smallGroupsLeftOu
 happened. The answer carries no total and no "others" row that includes them. `minGroup: 1`
 answers every group: use it only for data that is about nobody.
 
+**The minimum also holds for the values a measure is computed from.** `sum` and `avg` skip the
+records without a value, so a group of five sales of which one has a margin would sum one sale. In
+an answered group, a `sum` or an `avg` that fewer records than the minimum have a value for is
+therefore not answered: it is absent, as where no record has a value, and the group is ordered last
+when the groups are ordered by that measure. The group and its `Count` are still answered. The
+total without a dimension follows the same rule.
+
 ::: warning The minimum bounds one answer
 It does not stop a caller from comparing two answers: two windows, or the total with its breakdown
 (the total minus the answered groups is what the left-out ones hold). A tool over data about people
@@ -4676,6 +4690,19 @@ nothing is written. A [warning to confirm](#checks-severity-warn-warn-and-confir
 the person on the page, as on the form. On an entity with [`history: true`](#history-the-shadow-change-trail)
 the change is recorded under the person with `Source` `ASSIST`, and the History card marks it
 **Assistant**.
+
+**A proposal is written in full or not at all.** `fields` may list a
+[`visibleTo`](#visibleto-role-scoped-fields) field. A proposal that carries a value for it and is
+confirmed by a person holding none of the field's roles is refused as a whole with a 409 that names
+the field by its label (`messageKey` `checks.fieldProposalNotAllowed`, with `field` set): nothing
+of the proposal is written and it keeps waiting. A value the proposal leaves out is not a write, so
+the same person's proposal without it is confirmed, and a person holding one of the roles confirms
+the whole proposal. A person who may not write the entity at all is answered 403, as before.
+
+::: tip Applications generated earlier
+The refusal is in the generated controller. An application with a `visibleTo` field in the `fields`
+of a `create` or an `update` tool has it from its next Generate and publish.
+:::
 
 **Who may use a tool that proposes.** Who may make the change by hand: the entity's write roles for
 a `create` and an `update`, the transition's roles for an `action` (see

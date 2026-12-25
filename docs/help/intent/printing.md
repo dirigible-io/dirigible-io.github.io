@@ -125,9 +125,19 @@ The `document.<Relation>` placeholder and a relation column in the items table p
 
 A `Book` with only a `title` and a `blurb` paragraph is therefore printed by its `title`, both as a header relation and as a column of a line made of nothing but relations. The generated print feeder puts that text under `__label`, and the scaffold uses the same rule to decide which relations get a placeholder and a column.
 
-A target that resolves no label at all (only a key and numbers, or only restricted strings) is not printed by its key: the relation is left out of the generated template, and Generate returns a **warning** in `warnings` naming the document, the relation and the remedy - give the target a `name` field, a `label:` expression, a field with `function: DocumentTitle`, or a string field. What the views show does not change: they still fall back to the key. A relation to an entity of another model keeps the convention of the model that owns it.
+A target that resolves no label at all (only a key and numbers, or only restricted strings) is not printed by its key: the relation is left out of the generated template, and Generate returns a **warning** in `warnings` naming the document, the relation and the remedy - give the target a `name` field, a `label:` expression, a field with `function: DocumentTitle`, or a string field. What the views show does not change: they still fall back to the key.
 
-The standard template is written only where none exists: a project generated earlier gets the new column only by deleting or editing its print template.
+A relation to an entity of another model is labelled, on a printout and in a prompt lookup, by what its owner declares: the owner's `Name` (a `name` field or a `label:`), else its document number (the `function: DocumentTitle` field), else its first string field that is neither `sensitive` nor limited by `visibleTo`. The relation's `show:` is not consulted for this label. A target with none of these has no print label: the standard template leaves the relation out and Generate reports it, naming the model. The label is the one the owner declared when this project was generated, so a field its owner marks `sensitive` later is followed at this project's next Generate.
+
+The standard template is written only where none exists: a project generated earlier gets the new column only by deleting or editing its print template. A relation column already in a template whose target now resolves no label prints empty until the template is edited.
+
+### What a printout withholds
+
+The feeder answers the signed-in caller, so a [`visibleTo`](/help/intent/dsl-reference#visibleto-role-scoped-fields) field is empty on the printout of a person outside its roles. A printout that reads records of another model always answers the caller without the fields those records' own entities withhold from them, including records reached through the other model's own relations: what is withheld is asked of each record's own entity at the request, so a field its owner restricts later is withheld without generating this project again. The same holds for the answer of a create-from whose target is in another model.
+
+::: tip Projects generated earlier
+The rule is in the generated feeder: a project that prints or creates another model's records answers this way from its next Generate.
+:::
 
 ## The `doc/` folder and CMS seeding
 
