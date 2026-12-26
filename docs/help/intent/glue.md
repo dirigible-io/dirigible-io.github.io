@@ -483,6 +483,10 @@ schedules:
           dayField: day
 ```
 
+### When a job has finished
+
+A scheduled job reports success once the rows it wrote are saved. The events of those rows are delivered **after** that, in the background: rollups, postings, reactions and notifications on the generated records catch up on their own - within seconds for a small run, within minutes for one that writes tens of thousands of rows. Until they have, a total on a generated record can still be empty. A process that needs the total reacts to the event that carries it, not to the end of the job.
+
 ### Cross-model source (`model:`)
 
 The source `entity` is a local entity by default. Add `model: <uses alias>` to read the source from another (owner) model, so the schedule can live with the module that owns the CREATED rows instead of being forced into the source's module with a back-reference. The generated `JobHandler` imports the owner's `gen.<owner>.data...` classes and only READS them (a schedule never writes its source). A `forEach` collection may likewise be cross-model with its own `model:` alias. Both aliases must be declared under `uses:`.
