@@ -428,6 +428,10 @@ login, a username or an e-mail address, declare the key case-insensitive:
 - `unique: true` is the object form's empty mapping. `ignoreCase` on a type other than `string` /
   `text`, and an unknown key inside `unique: {...}`, are refused when the intent is parsed. A model
   without the key generates byte-identical code.
+- On a `multilingual: true` entity the value is compared with the other records' stored (base)
+  values, never with their translations, so the answer is the same whatever language the writer
+  reads in. The same holds for `checks: duplicate`, in its warning and in its refusal at a status
+  gate.
 
 Limits: the check reads, then writes, so two concurrent writers of case variants can both commit
 (an exact repeat is still refused by the column). A targeted `updateProperty(ies)` is not checked.
