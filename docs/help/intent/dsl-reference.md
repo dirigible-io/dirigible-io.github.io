@@ -3540,7 +3540,8 @@ reports:
 The general ledger - `kind: balance` with `correspondence:` - reads the same union. Each posted line is split over
 the counter-accounts of its journal entry in proportion to their amounts, as over one source; a register row
 belongs to no entry, so its amounts stay whole in the row with an empty counter-account, where a line whose entry
-has nothing on the counter side is too. Each account's rows add up to the trial balance over the same union, and an
+has nothing on the counter side is too. So is a line whose counter side cancels out, such as a credit and its
+reversal in one entry. Each account's rows add up to the trial balance over the same union, and an
 account only the register knows is listed. As for the account card, exactly one member's `date:` hangs off a
 journal entry and every member needs a primary key. A member's `filter:` also narrows the counter side its lines
 are split over; the report's own `filter:` does not.
