@@ -1380,6 +1380,12 @@ entities:
 Translations are seeds with a `language:` code (see [seeds](#seeds-initial-data)). The
 platform's supported language set is `DIRIGIBLE_APPLICATION_LANGUAGES`.
 
+The shells' Settings list, per multilingual entity, how many records lack a translation in each
+platform language. The language the records are written in is the module's - the first entry of its
+`languages:` - so that one is never reported, whatever order `DIRIGIBLE_APPLICATION_LANGUAGES` puts
+the languages in; a language configured with a region (`bg-BG`) is the same language as `bg`; and a
+record counts as translated only when its translation fills every translatable field.
+
 A [report](#reports-read-only-aggregations) column bound to a translatable property is served in
 the caller's language too - the generated query LEFT-joins `<TABLE>_LANG` on a bound `:language`
 parameter and falls back to the base value - so a report grouping by a multilingual nomenclature
