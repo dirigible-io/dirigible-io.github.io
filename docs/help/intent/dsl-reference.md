@@ -4860,10 +4860,11 @@ fields:
   - { name: taxNumber, type: string, tools: false }
 ```
 
-It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists, and
-no tool proposes a value for it. It cannot be named in `by`, `text` or `fields`, and a report that
-reads it (as a dimension, a measure, a filter or a parameter) cannot be offered as a tool. The
-application's own pages and REST API are unchanged by it. The primary key cannot be kept out.
+It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists, and no
+tool proposes a value for it. It cannot be named in `by`, `text` or `fields`, and a report that reads
+it (as a dimension, a measure, a filter, a parameter, or a value its `notExists:` compares) cannot be
+offered as a tool. The application's own pages and REST API are unchanged by it. The primary key
+cannot be kept out.
 
 ## Print, tests and the shell (generated automatically)
 
