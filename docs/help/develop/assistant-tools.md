@@ -162,7 +162,8 @@ public class OldestOpenTickets {
 
     @Get
     @Roles("SupportAgent")
-    @Tool(name = "oldest_open_tickets", value = "The tickets that are still open, the longest waiting first.")
+    @Tool(name = "oldest_open_tickets", title = "Oldest open tickets",
+            value = "The tickets that are still open, the longest waiting first.")
     public Result run(@QueryParam("limit") @Documentation("How many tickets to answer, 20 at most") Integer limit) {
         int count = limit == null || limit < 1 || limit > 20 ? 20 : limit;
         List<Waiting> waiting = tickets.findAll(Criteria.create().ne("Status", CLOSED).orderByAsc("OpenedOn"), count, 0)
@@ -185,6 +186,9 @@ public class OldestOpenTickets {
 - **The name** (`name`) is 1 to 64 characters of letters, digits, `_` and `-`, unique in the project.
   Left empty it is `<ClassName>_<methodName>`. A name declared twice in a project is offered by
   neither declaration.
+- **The title** (`title`) is what a person reads where their assistant lists the tool or asks to use
+  it: a few words, in their language. Left empty it is the name written as words: `find_customers`
+  reads "Find customers". An intent tool declares it with `title:`.
 - **A read** carries `@Get` and takes no `@Body`. Its arguments are its
   path parameters, which are required, and its query parameters. A `@Post` or a `@Put` proposes, see
   [below](#tools-that-change-data-propose). `@Documentation` on a parameter
@@ -330,7 +334,7 @@ access to a few roles: see [Connecting an AI assistant](/help/operate/assistants
 | Address | What it offers |
 | --- | --- |
 | `/services/mcp/<project>` | the tools of one application, by their declared names. A project without a tool has no such address (404). |
-| `/services/mcp` | the tools of every published application, each named `<project>__<name>`. It answers even when no application offers a tool yet, with an empty list. |
+| `/services/mcp` | the tools of every published application, each named `<project>__<name>` and titled `<title> (<project>)`. It answers even when no application offers a tool yet, with an empty list. |
 
 At the address of every application, every character of the project's name outside letters, digits,
 `_` and `-` is replaced by `_`, and a name longer than 64 characters keeps its first 55 and ends with
