@@ -1385,7 +1385,9 @@ the caller's language too - the generated query LEFT-joins `<TABLE>_LANG` on a b
 parameter and falls back to the base value - so a report grouping by a multilingual nomenclature
 shows the same term as the list page beside it. Report **filters** (`filter:`, `scope:`, per-column
 conditions) stay on the base table, so translating content never changes which rows a report
-returns.
+returns. A report **parameter** on a translated column is the exception: the reader types what they
+see, so it is compared with the same translated value the column shows (a Bulgarian reader finds
+`Плодове` by typing `Плод`).
 
 ### A key is not a label (`translatable: false`)
 
