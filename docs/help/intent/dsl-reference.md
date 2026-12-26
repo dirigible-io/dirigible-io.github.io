@@ -1422,6 +1422,11 @@ Generate refuses a `rule.match` column and a lookup `by:` field that is translat
 marker - and refuses the marker itself where it cannot mean anything (a non-multilingual entity, a
 non-string field), rather than accepting it and ignoring it.
 
+A value the platform issues is never translated, marker or not: a `uuid` field, a numbered field
+(`number:`), the `Name` a `label:` stores and the `ProcessId` / `ProcessIds` of a record a process
+started. They have no `_LANG` column, so a lookup by them uses the column's own index, and a
+translation seed that sets a `uuid` or a numbered field is refused.
+
 ## Calculated fields / actions
 
 Neutral arithmetic expressions run on the server and preview live in the UI; date functions
