@@ -889,6 +889,30 @@ Every run is recorded on the `ledger:` entity: `Export`, `Format`, `Parameters` 
 own file at `/{id}/download`. Who may run an export is `<Export>:read` in `permissions`; with no token naming
 it, any signed-in user may.
 
+**The file's language is the export's, not the caller's.** A file for another system is a contract, so a
+`multilingual: true` source, or a field read through a relation of one, is written in its base values,
+whoever runs the export: a user working in Bulgarian, a colleague in English, a scheduled job. To write the
+file in a chosen language, declare the languages it may be written in, each one of the intent's
+`languages:`:
+
+```yaml
+exports:
+  - name: CustomerFeed
+    source: Customer
+    format: delimited
+    ledger: FeedRun
+    languages: [bg, en]
+    fileName: "customers-{language}.csv"
+    records:
+      - type: line
+        fields: [{ from: code }, { from: name }]
+```
+
+A run picks one: `?language=en` on the download, a `language` key in `run(Map)`, the first (`bg`) when it
+names none. Another language is refused with 400 and records nothing. The ledger gets a `Language` column
+recording each run's language, and `{language}` may name the file. `languages:` on an export that writes
+nothing translated is refused at generation, since every language would write the same file.
+
 ::: warning Nothing is written approximately
 A value wider than its field, a character the encoding cannot represent, or one XML does not allow fails the
 run: it is recorded `FAILED` with the reason and the download answers 422. A missing or unreadable parameter
