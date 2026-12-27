@@ -1435,6 +1435,20 @@ out.
 - { name: Barcode, type: string, calculatedActionOnCreate: BarcodeAction }  # + entity imports:
 ```
 
+A formula may call these functions:
+
+| Function | Result |
+| --- | --- |
+| `round(x)`, `round(x, n)` | `x` rounded half-up to a whole number, or to `n` decimals |
+| `abs(x)`, `ceil(x)`, `floor(x)` | the absolute value of `x`, `x` rounded up to a whole number, `x` rounded down to a whole number |
+| `min(a, ...)`, `max(a, ...)` | the lowest or the highest of any number of arguments |
+| `daysBetween(a, b)` | calendar days from `a` to `b` |
+| `businessDaysBetween(a, b)` | the Monday to Friday dates from `a` to `b`, both included |
+| `monthsBetween(a, b)` | whole calendar months from `a` to `b` |
+
+Any other number of arguments - `round(Net, 2, 5)`, `abs(Net, Vat)` - fails Generate, naming the
+entity, the field and the function.
+
 For document numbers use the first-class [`number`](#number-document-numbering) attribute below, not
 a calculated action - the platform owns a gap-free sequence for you.
 
