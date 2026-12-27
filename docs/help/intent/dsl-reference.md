@@ -2024,6 +2024,46 @@ delegate reading the engine's variables:
   declares no `identity:` (a cross-model target is checked against its owner's model), an `at` that is
   not a timestamp field, and a `stamp` on any step but a user task.
 
+A user task can be **asked once per row** of a related entity - an approval by several named people
+with a quorum. The people are rows of an entity with a to-one relation to the trigger record and one
+to the entity that declares `identity:`; each person the rows name gets a task:
+
+```yaml
+- name: approve
+  kind: userTask
+  args:
+    forEach: OrderApprover                            # rows whose to-one points at this order
+    assignee: { path: Approver, fallback: manager }   # walked from the row
+    form: ApproveOrder
+    stamp: { at: decidedAt }                          # written on the row
+    outcome: decision                                 # a string field of the row: the action chosen
+    completeWhen: { action: approve, count: 2 }       # or: all | any | { action: approve, percent: 50 }
+    failWhen: { action: reject, count: 1 }            # optional
+- { name: decide, kind: decision, args: { if: "approveResult == 'complete'", then: activate, else: refuse } }
+```
+
+- **`<step>Result`** is what the decisions after it test: `complete` (`completeWhen` was met), `failed`
+  (`failWhen` was, which is evaluated first) or `exhausted` (everybody answered, or there were no rows,
+  and neither was met). When a rule is met, the tasks still open leave the Inbox.
+- **Rules.** `all` and `any` count every answer, whichever action it is - Generate warns when the form
+  offers several and there is no `failWhen`. `percent` is of the people asked, rounded up.
+- **The rows are read when the step is entered.** A row added later is not asked, so a process started
+  on create needs a step before this one, in which the rows are entered. A deleted row takes its task
+  with it and counts as not answered.
+- **One person, one answer.** Somebody named by two rows gets one task, and the answer is written on
+  both. A row that resolves to nobody is offered to the `fallback` group, and whoever has already
+  answered the step cannot take it (409).
+- **`sequential: true`** asks one after another, in the order of the rows. **`via`** names the row's
+  relation to the record when it has several.
+- `timeout`, `expire`, `endOn` and `abortOn` act on the step as a whole; `separateFrom` applies to each
+  person, and a later step separated from this one keeps out everybody who answered it.
+- The process page shows how many have answered on the step, such as 2/3.
+- `DIRIGIBLE_BPM_FOR_EACH_MAX_ROWS` (500) is the most rows a step may ask; one with more fails.
+- Refused at Generate: an entity with no to-one relation to the trigger entity (or several without
+  `via`), an `assignee` that is not a walk, a missing `completeWhen`, a `count` below 1 or a `percent`
+  outside 1..100, an action the form does not offer, `onClaim` / `onUnclaim`, a form with `editable`
+  fields, and a decision right after the step that tests `action`.
+
 A setter can also write **one hop away**: the path of a `setField`, `clearField` or
 `setRelationField` may be `<relation>.<member>`, through a to-one relation of the trigger entity. A
 flow started by one record can then move the record it belongs to - an approval request moving its
