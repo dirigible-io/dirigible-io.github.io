@@ -169,7 +169,7 @@ Removes a process variable.
 
 ### correlateMessageEvent()
 
-Delivers a message event with payload variables to all process instances waiting on a matching intermediate-message catch event. The execution is resumed transactionally.
+Delivers a message with payload variables to the process instance waiting for it: at a message event, or at a receive task that names the message (`messageRef`). The execution is resumed transactionally.
 
 > ```java
 > public static void correlateMessageEvent(String processInstanceId, String messageName, Map<String, Object> variables);
@@ -177,6 +177,6 @@ Delivers a message event with payload variables to all process instances waiting
 >
 > | Parameter | Type | Description |
 > | ------ | ------ | ------ |
-> | `processInstanceId` | `String` | The instance id (or `null` to broadcast to any matching instance). |
+> | `processInstanceId` | `String` | The id of the process instance the message is for. Required. |
 > | `messageName` | `String` | The BPMN message name. |
 > | `variables` | `Map<String, Object>` | Payload promoted into process scope. |

@@ -83,6 +83,23 @@ All standard Flowable constructs work:
 - **User tasks** - appear in the inbox (`BpmInboxEndpoint`). Completed via `tasks.complete(taskId, variables)`.
 - **Messages and signals** - Flowable's `messageEventReceived` / `signalEventReceived`. Trigger from JS via `@aerokit/sdk/bpm`.
 
+A message continues an instance that waits at a message catch event or at a receive task with a `messageRef`. Send it with `Process.correlateMessageEvent(processInstanceId, messageName, variables)`. `messageName` is the `name` of the `<message>` element, not its `id`:
+
+```xml
+<message id="paidMessage" name="payment-received"/>
+<process id="order" isExecutable="true">
+  ...
+  <receiveTask id="waitForPayment" messageRef="paidMessage"/>
+```
+
+A receive task without a `messageRef` does not react to messages. When two different receive tasks of an instance wait for the same message, the message is refused.
+
+## Errors and repeating timers
+
+An error raised inside an error event subprocess is not caught by that subprocess again. It goes to the scope around it, for example to a boundary event of the enclosing subprocess. If nothing catches it, the step fails.
+
+Each round of a repeating timer (`timeCycle`) has three attempts of its own. A round that fails three times is listed as failed, and the next round is scheduled only after you repeat it.
+
 ## Tenancy
 
 Process definitions are reconciled per tenant; running process instances are system-level (not isolated per tenant).
