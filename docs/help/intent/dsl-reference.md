@@ -3150,6 +3150,15 @@ a sum that returns to zero restores it - so an invoice whose only allocation is 
 or re-parented away is CONFIRMED (or ISSUED) again rather than PAID with nothing paid. Only a status
 the roll-up itself set is ever relinquished; there is no `statusWhenEmpty`.
 
+A positive sum takes the status over from any status the roll-up may move from, so list the ones it
+must leave alone in `statusKeeps: [<seed id>, ...]`: with `statusKeeps: [9]` a VOIDED invoice stays
+voided when a payment is deleted or arrives - whether a transition or a process step voided it -
+while `paid` and `balance` keep following the payments. With a `lifecycle:` on the parent that
+declares an edge into `statusWhenFull` or `statusWhenPartial`, the roll-up moves only along such an
+edge and needs no list. Generate warns about a transition into a status no transition leaves that
+the roll-up would take over. `statusKeeps` needs `capacity` and `status`, and never lists the two
+roll-up statuses.
+
 Every `op` - `count`, `sum` and `latest` alike - recomputes on the child's create, **update** and
 delete. The update pass matters for a plain count too: a child changes parents by an ordinary edit of
 its parent relation, so without it the parent that received the child would never count it.
