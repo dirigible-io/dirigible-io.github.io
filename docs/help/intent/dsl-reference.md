@@ -2142,6 +2142,14 @@ only, so a branch converges on `join`, never on the fork's own `next`. A top-lev
 `next` (a declared step or `end`); a **nested** fork may omit it, and then joins into its enclosing
 join.
 
+A branch arrives at its join **once**, whichever way it took: a decision that rejoins from both arms,
+an `expire`, `endOn` or `onError` route and a nested decision are collected before the join, so the
+fork's `next` runs as soon as every branch is done. A `timeout` inside a branch does not withdraw
+its task, so its `then` chain runs beside the branch: where it reaches the join it ends, without
+counting as the branch's arrival, and it must never route back into a step the branch runs anyway
+(that step would run twice - Generate refuses it). A reminder chain that waits for a person keeps
+the process open until that task is done.
+
 ## forms - task UI
 
 ```yaml
