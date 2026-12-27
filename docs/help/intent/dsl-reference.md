@@ -3831,10 +3831,14 @@ reports:
 On the cash basis a line's `accounts` are counter-accounts: `periodCredit` is the cash received from
 them and `periodDebit` the cash paid to them. When an entry's cash covers only part of its counter
 side, the cash is spread over it by amount (100 cash against 75 receivable and 25 sales gives the
-customer 75 and sales 25). Over balanced entries, operating + investing + financing therefore equals
-the change in the cash accounts' balance for the window. A transfer between two cash accounts is no
-cash flow, and an entry that touches no cash account is not read. The per-entry cash totals are a
-second generated view, `<REPORT>_CASH_TOTALS`.
+customer 75 and sales 25). An entry whose debits and credits each total zero has nothing to spread
+the cash over: there the postings beside the cash on its own side are its counter-accounts (501 debit
+5 against 411 debit -5 is 5 received from the customer). Over balanced entries, operating +
+investing + financing therefore equals the change in the cash accounts' balance for the window. A transfer
+between two cash accounts is no cash flow, and an entry that touches no cash account is not read. The
+statement adds up when its lines select every counter-account in both directions: cash paid to
+customers needs a `periodDebit` line over `41*`. The per-entry cash totals are a second generated
+view, `<REPORT>_CASH_TOTALS`.
 
 ::: tip Rules
 Only the four `period*` measures apply on the cash basis (a cash flow is a movement within the
@@ -4856,10 +4860,11 @@ fields:
   - { name: taxNumber, type: string, tools: false }
 ```
 
-It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists, and
-no tool proposes a value for it. It cannot be named in `by`, `text` or `fields`, and a report that
-reads it (as a dimension, a measure, a filter or a parameter) cannot be offered as a tool. The
-application's own pages and REST API are unchanged by it. The primary key cannot be kept out.
+It is then in no tool's result and in no schema an assistant is shown, whatever a tool lists, and no
+tool proposes a value for it. It cannot be named in `by`, `text` or `fields`, and a report that reads
+it (as a dimension, a measure, a filter, a parameter, or a value its `notExists:` compares) cannot be
+offered as a tool. The application's own pages and REST API are unchanged by it. The primary key
+cannot be kept out.
 
 ## Print, tests and the shell (generated automatically)
 
