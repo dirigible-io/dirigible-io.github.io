@@ -86,3 +86,19 @@ All standard Flowable constructs work:
 ## Tenancy
 
 Process definitions are reconciled per tenant; running process instances are system-level (not isolated per tenant).
+
+## Shapes the engine does not run as drawn
+
+Some BPMN shapes are accepted by the engine but run differently from the diagram. The platform corrects what it can. What it cannot correct is reported in the **Problems** view when the file is published, with the element, the reason and the way out. The file is deployed in both cases.
+
+| Shape | What happens |
+| ----- | ------------ |
+| `exclusive="false"` on asynchronous steps of paths beside each other | The steps run one after another, so that the process always ends. Problems asks you to remove the attribute. Put work that has to run at once into one step. |
+| An item of an asynchronous parallel multi-instance step fails | The item is tried again. When it keeps failing it is listed as failed, and the process waits for it. |
+| A compensate end event | Undoes what was completed in its own scope, then ends the path. Where that is not possible it undoes nothing and is reported. |
+| A compensation handler that waits: a user or receive task, a call activity, an asynchronous step | Reported, the handler can be lost. Put its work into a subprocess with `isForCompensation="true"` and use that as the handler. |
+| A compensation thrown two or more subprocess levels above the activity | Reported, the activity is not undone. Throw the compensation inside the outer subprocess, or name the inner one with `activityRef`. |
+| A compensation handler attached to a whole subprocess | Reported, the handler never runs. Attach handlers to the activities in the subprocess. |
+| A receive task whose `messageRef` names no `<message>` of the file | Reported, no message can continue the task. |
+
+An instance that has nothing left to wait for and still did not end has the badge **Does not end** on the Processes page of the monitoring shell. The platform does not end such an instance by itself: check it and end it there. Items of a multi-instance subprocess never have the badge.
