@@ -2093,6 +2093,65 @@ task leaves the Inbox; an `onUpdate` entry must carry a `when`. Details:
 [processes](/help/intent/intent-file#processes),
 [endOn](/help/intent/intent-file#endon-end-a-waiting-user-task-on-a-data-event).
 
+**The answers of several (`forEach` on a `wait`).** For a request to several suppliers, or an opinion asked
+of several departments, one step waits for every party and goes on when enough have answered:
+
+```yaml
+- name: quotes
+  kind: wait
+  args:
+    forEach: InvitedSupplier
+    onCreate: Quote
+    via: Request
+    match: { Supplier: Supplier }
+    completeWhen: { count: 3 }
+    timeout: { after: P3D, then: remind }
+    expire: { until: answerBy, then: evaluate }
+    next: evaluate
+- { name: remind,   kind: serviceTask, args: { setField: reminded, value: sent, next: join } }
+- { name: evaluate, kind: decision,    args: { if: "quotesResult == 'complete'", then: compare, else: tooFew } }
+```
+
+- **The parties** are the rows of `forEach` that point at the trigger record. The entity has one to-one
+  relation to it. The rows are read when the step is entered, so a process started on create needs a step
+  before this one, in which the rows are entered.
+- **An answer** is an event of another record, named as on every `wait` (`onCreate`, `onUpdate` or
+  `onTransition`, with `when` and `via`), or a change of the row itself (`onUpdate: InvitedSupplier`,
+  `match: { id: id }`, then always with a `when`). `match` finds the party: `<member of the event's record>: <member of
+  the row>`. A pair compares two relations to the same entity, a relation to the row with the row's `id`, or
+  two `string`, `integer` or `long` fields. Several pairs all have to agree, and one of them names something
+  else of the row than its relation to the trigger record. A `uuid` cannot be matched: the server issues one
+  for every record and replaces a value that is sent.
+- **`when`** is `<member> == <value>` or `!=`, on a text, a whole number, a boolean or a relation, or a test for
+  `null` on any member; a list has to hold as a whole. For a change of the row itself, choose a member that no
+  step of `timeout` writes: a reminder that leaves the row meeting `when` can count as the answer.
+- **A party answers once.** Rows with the same `match` values are one party. A second answer changes
+  nothing, nor does one of somebody not among the rows. An answer counts when it arrives, whatever becomes
+  of its record.
+- **`completeWhen`** is `all`, `any`, `{ count: <n> }` or `{ percent: <n> }`, of the parties the rows named
+  when the step was entered. A row deleted meanwhile counts as not answered.
+- **`<step>Result`** is `complete` when enough have answered, and `exhausted` otherwise: nobody is left to
+  answer, there were no rows, or the step expired.
+- **`timeout`** runs its steps once for each row that has not answered in time, beside the waiting. They
+  are about the row, as in a `kind: forEach` chain, and end at `join`. **`expire`** ends the waiting at a
+  date or timestamp of the trigger record.
+- **An answer that arrives early**, before the process reaches the step, is kept for it, until a person
+  completes a task of the process - for the party, so it outlives a deleted row when the party has another.
+  Its row has to exist by then.
+- **An answer that arrives late**, once the step is over, belongs to that round and is not counted when the
+  process comes back to the step. Once a person has completed a task of the process after that, on
+  any branch, an answer is one to the next round, even a second one of the same party.
+- **While an operator has suspended the instance**, an answer is not counted (the log names it); a deleted row
+  is noted, and the step goes on from it once the instance is resumed.
+- **On the Processes page** the step shows how many of the parties have answered.
+- `abortOn`, deleting the record and suspending the tenant act on the step as a whole.
+  `DIRIGIBLE_BPM_FOR_EACH_MAX_ROWS` (500) is the most rows a step may have; one with more fails.
+- Refused at Generate: a missing `match`, `completeWhen` or `next`, an event on the trigger record, `after`
+  with `forEach`, `match` members that can never be equal, a `match` that names only the trigger record, a
+  `when` that is not a readable comparison, an event on the rows without a `when`, an `action` in
+  `completeWhen`, an `expire` that leads back to the step, a step named `end`, and such a step inside a
+  `kind: forEach` chain.
+
 A step's failure is modelled too - **`retry:`** re-attempts it on a declared cycle, **`onError:`**
 routes the exhausted (or non-retried) failure like a decision branch, and a `setField` value of
 **`{error}`** records the final attempt's message on the record. Declared step data (`vars:` +
