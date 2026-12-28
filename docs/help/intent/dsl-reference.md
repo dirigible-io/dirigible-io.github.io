@@ -3146,6 +3146,11 @@ declares an edge into `statusWhenFull` or `statusWhenPartial`, the roll-up moves
 edge and needs no list. Generate warns about a transition into a status no transition leaves that
 the roll-up would take over. `statusKeeps` needs `capacity` and `status`, and never lists the two
 roll-up statuses.
+Money a kept status holds is not lost: when a transition or a process step moves the parent on into a
+status the roll-up may move from - a prepaid DRAFT issued, a VOIDED invoice reopened - the parent
+takes `statusWhenFull` / `statusWhenPartial` at once, not at the next payment, and the status it was
+moved into is the one restored when the sum returns to zero. A move into one of the two roll-up
+statuses is left as the author made it.
 
 Every `op` - `count`, `sum` and `latest` alike - recomputes on the child's create, **update** and
 delete. The update pass matters for a plain count too: a child changes parents by an ordinary edit of
