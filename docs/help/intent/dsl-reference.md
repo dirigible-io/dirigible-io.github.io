@@ -3151,10 +3151,11 @@ kept status into one the roll-up may move from - a prepaid DRAFT issued, a VOIDE
 the parent takes `statusWhenFull` / `statusWhenPartial` at once, not at the next payment, and the
 status it was moved into is the one restored when the sum returns to zero. Any other move - out of or
 into the two roll-up statuses, such as a PAID order shipped - is left as the author made it.
-Two roll-ups may move one status relation - payments and credit notes on one invoice status, each
-with seeds of its own. Each leaves the other's statuses alone: a credit note does not take a PAID
-invoice over, and when the payments hand the status back the credit notes take the invoice at once.
-Two such roll-ups may not share a seed.
+Two or more roll-ups may move one status relation - payments and credit notes on one invoice status,
+with seeds of their own or sharing one (SETTLED by a full payment or a full credit). They decide the
+status together from the invoice's sums: a full band before a partial one, then the roll-up listed
+first, and the status the invoice had before them when none is in its band - whichever child changed
+first. List them in the order they should win.
 
 Every `op` - `count`, `sum` and `latest` alike - recomputes on the child's create, **update** and
 delete. The update pass matters for a plain count too: a child changes parents by an ordinary edit of
