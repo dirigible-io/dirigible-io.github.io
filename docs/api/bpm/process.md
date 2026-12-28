@@ -185,7 +185,7 @@ Removes a variable from a process instance.
 
 #### correlateMessageEvent()
 
-Correlates a message event with a running process instance.
+Correlates a message with a running process instance: continues the message event, or the receive task that names the message (`messageRef`), that waits for it.
 
 > ```ts
 > static correlateMessageEvent(processInstanceId: string, messageName: string, variables: Map): void;
@@ -194,8 +194,8 @@ Correlates a message event with a running process instance.
 > | Parameter | Type | Description |
 > | ------ | ------ | ------ |
 > | `processInstanceId` | `string` | The ID of the process instance to correlate the message to. |
-> | `messageName` | `string` | The name of the message event defined in the BPMN process. |
-> | `variables` | `Map` | A map of variables (`Map<string, any>`) to pass along with the message event. |
+> | `messageName` | `string` | The name of the message (`<message name="...">`) the event or the receive task refers to in the BPMN process. |
+> | `variables` | `Map` | A map of variables (`Map<string, any>`) to pass along with the message. |
 >
 > ::: info Returns
 > - **Type**: `void`
