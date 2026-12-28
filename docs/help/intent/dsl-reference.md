@@ -2168,6 +2168,53 @@ only, so a branch converges on `join`, never on the fork's own `next`. A top-lev
 `next` (a declared step or `end`); a **nested** fork may omit it, and then joins into its enclosing
 join.
 
+**A few steps for each row (`kind: forEach`).** When every row of a list needs steps of its own - each
+order line is reserved, and the one that is out of stock is asked about - a step of `kind: forEach` runs a
+chain of steps once per row:
+
+```yaml
+- { name: lines,    kind: forEach,     args: { rows: OrderLine, step: reserve, next: decide } }
+- { name: reserve,  kind: serviceTask, args: { delegate: custom.orders.ReserveLine, retry: { count: 3, every: PT30S },
+                                               onError: ask, next: reserved } }
+- { name: ask,      kind: userTask,    args: { assignee: warehouse, form: ResolveLine, next: asked } }
+- { name: asked,    kind: decision,    args: { if: "action == 'retry'", then: reserve, else: join } }
+- { name: reserved, kind: serviceTask, args: { setField: outcome, value: reserved, next: join } }
+- { name: decide,   kind: decision,    args: { if: "linesResult == 'complete'", then: done, else: nothing } }
+```
+
+- **The chain** is everything `step` reaches. It follows the rules of a `parallel` branch: every step
+  names its `next` (a decision its `then` and `else`), `join` ends the row, and no step goes to `end`.
+  `next` on the `forEach` step is where the process goes on when every row is through.
+- **Inside it the record is the row.** Conditions, `setField` / `setRelationField` / `set`, the assignee
+  walk, `stamp`, `notify` and the form of a user task (`forEntity` is the entity of the rows) are about
+  the row. `record.<field>` is the document: in a condition (`if: "quantity > 10 && record.priority > 1"`,
+  its fields only), as what a setter writes (`setField: record.state`) and in the texts of a `notify`. A
+  `value` is a literal and cannot name it. A delegate reads the row's key as it reads the record's
+  elsewhere, `execution.getVariable("Id")`.
+- **Rows are independent.** A row that fails is one failed job, and the other rows go on; `retry` and
+  `onError` are per row. The automatic steps of the rows of one record run one after another, while a row
+  that waits for a task or for its next retry holds up nobody.
+- **A step can be repeated** after a failure, so a delegate in the chain has to be safe to repeat.
+- **On the Processes page** every failed job is listed with its own Retry and Skip, and Retry all repeats
+  them together. A job is named after its last asynchronous step, and the row is not named. The step that
+  reads the rows cannot be skipped.
+- **`separateFrom`** on a later task keeps off everybody who completed the task for some row, also when the
+  row was deleted afterwards.
+- **`<step>Result`** is `complete` when at least one row went through, and `exhausted` when none did (no
+  rows, or all deleted meanwhile). To act on how the rows ended, write it on each row.
+- **The rows are read when the step is entered.** A row added later does not join, so a process started
+  on create needs a step before this one, in which the rows are entered. A deleted row ends its own steps,
+  and its task leaves the Inbox.
+- **Data a delegate hands to a later step** of its row is declared in `vars` / `produces`. A variable that
+  is not declared is shared by all rows of the process.
+- `via` names the row's relation to the record when it has several. `abortOn`, deleting the record and
+  suspending the tenant act on all rows. `DIRIGIBLE_BPM_FOR_EACH_MAX_ROWS` (500) is the most rows a step
+  may have; one with more fails.
+- Refused at Generate, inside a chain: another `forEach` (a step, a user task or a `notify`), `endOn`, a
+  `wait` for an event (a timed one works), `script` and a `call` of a script, a form of another entity,
+  a condition that names a field of the document without `record.` or one of its relations, a `value` that
+  names `record.`, and a step without its `next`.
+
 ## forms - task UI
 
 ```yaml
