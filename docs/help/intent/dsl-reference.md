@@ -1029,9 +1029,12 @@ While the register row covering the record's date is closed, the REST surface an
 | **create** dated inside a closed window | this is most of what closing a period means - and unlike `immutableWhen`, which has no create to guard (a fresh record has no status yet) |
 | update that **moves** a record into a closed window | checked against the incoming date as well as the stored one, or the guard would protect only what was already there |
 
-Workflow and system writes through the repository stay possible, exactly as for `immutableWhen`: a
-correction to a closed period is a reversal booked in an open one, never an edit of the original,
-and the flow that books it has to be able to write.
+A write that **moves** a record's date is judged on the date it leaves and the date it takes,
+whoever makes it: a transition that asks for the date, a workflow step that sets it and a system
+write through the repository are refused like a user's update. Every other workflow and system write
+stays possible, as for `immutableWhen`: a status move, a value of another field and a derived total
+are not stopped by a closed period - a March invoice is still paid in April - and a correction to a
+closed period is a reversal booked in an open one, never an edit of the original.
 
 The `GET /{id}/mutable` pre-check the status lock already exposes answers for this guard too, so a
 directly typed `/edit` URL opens read-only instead of failing on Save. The browse tables keep their
