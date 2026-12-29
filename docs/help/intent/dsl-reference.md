@@ -1801,6 +1801,12 @@ those does not produce a restricted field, it produces a broken page. A field re
 may open the report, so Generate emits a warning naming the report, the field and its roles. That
 is a legitimate thing to author - a payroll report over payroll data is the point - as long as the
 report's own roles say who may open it.
+A to-one relation a report shows - named alone among its `dimensions:`, `columns:` or
+`correspondence:` (`customer`), or ending a `relation.relation` dimension (`customer.region`) - is shown by
+its target's label field, so a restricted label is warned about the same way, and an export field
+taken from that report column is written empty for a caller who may not read the label
+(dirigible #9870). A relation the report only compares by its key - a `filter:`, a parameter, a
+`notExists:` match - reads no label.
 
 ## documentItemsLayout: chat - conversation threads
 
@@ -3905,6 +3911,10 @@ view, `<REPORT>_CASH_TOTALS`.
 Only the four `period*` measures apply on the cash basis (a cash flow is a movement within the
 window), and `date` must be a `<relation>.<field>` path over the item's relation to its journal entry,
 because the cash an entry moved is a fact about the entry.
+Declare the line's account `required: true`: a line without an account is neither cash nor a
+counter-account, so the cash it faces is attributed to no line and the statement no longer adds up
+to the change in cash. Generate warns about a cash-flow statement whose `account` may be empty - an
+optional relation or an optional field of the line (dirigible #9870).
 :::
 
 ### ledger - the account analysis (account card)
