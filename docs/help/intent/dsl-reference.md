@@ -127,6 +127,9 @@ entities:
 - { name: City,  kind: manyToOne, to: City, dependsOn: { relation: Country, filterBy: Country } }
 - { name: UoM,   kind: manyToOne, to: UoM,  dependsOn: { relation: Product, valueFrom: UoM } }
 - { name: price, type: decimal,             dependsOn: { relation: Product, valueFrom: price } }
+# Several triggers (relation only): each trigger that holds a value narrows the picker, an empty
+# one does not - the cities of the Region when one is picked, of the Country otherwise.
+- { name: City,  kind: manyToOne, to: City, dependsOn: [{ relation: Country, filterBy: Country }, { relation: Region, filterBy: Region }] }
 # Conditional auto-populate (field only): the copied property picked by a classifier - an own
 # property, a one-hop Relation.property, or a path starting at the composition parent relation
 # (the open document header). No matching case and no default = no copy.
@@ -210,6 +213,13 @@ migrations - keeps the UUID it carries.
 
 A header-mediated `dependsOn` copies once, when a NEW line is opened - an existing line is never
 re-copied, so changing the header later leaves already-entered lines untouched.
+
+A `dependsOn` list narrows a relation's picker by every trigger that holds a value, together; an
+empty trigger adds nothing, and with none the picker lists the whole target. In the form, the
+document header and the line dialog, picking a trigger narrows the list again (a single remaining
+row is selected, otherwise the selection is cleared) and clearing one widens it to the others,
+keeping the selection. A field takes one trigger; a list there, an empty list and a trigger named
+twice are refused. Like the one-trigger form it is a narrowing of the picker, not a check on save.
 
 ## pickable - which target rows a picker offers
 
