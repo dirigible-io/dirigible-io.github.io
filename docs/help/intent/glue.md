@@ -93,7 +93,7 @@ notifications:
     body: "The order changed."
 ```
 
-Generates a `gen/events/<Name>Notification.java` `@Listener` using `sdk.mail.Mail`, bound to the entity's create / `-updated` / `-deleted` topic. `to` and `{placeholder}` resolve a literal, a direct field, or a **one-hop `relation.field`** of a to-one relation (the listener loads the related entity once by FK id). `when:` supports a single `field ==|!= literal` guard. Multi-hop paths (`a.b.c`) are the remaining gap; the parser rejects them with a clear message.
+Generates a `gen/events/<Name>Notification.java` `@Listener` using `sdk.mail.Mail`, bound to the entity's create / `-updated` / `-deleted` topic. `to` and `{placeholder}` resolve a literal, a direct field, or a **relation path**: a chain of to-one relations ending at a field, such as `customer.email` or `subscription.customer.email` (the listener loads each related entity once by FK id). A cross-model relation may only be the last one of the chain. `when:` supports a single `field ==|!= literal` guard. A path that does not resolve is rejected by the parser, naming the failing segment.
 
 ## The notify block - and `attach:`, sending the document or a report
 
@@ -110,7 +110,7 @@ Add **`attach: print`** and the message carries the record's **own document**: t
 
 ```yaml
     notify:
-      to: Customer.email                 # literal / direct field / one-hop relation.field
+      to: Customer.email                 # literal / direct field / relation path
       subject: "Invoice {number}"        # {field} and {relation.field} interpolation
       body: "Dear {Customer.name}, please find invoice {number} attached."
       attach: print                      # render THIS record's .print template and attach it
@@ -127,7 +127,7 @@ A recipient that resolves to no address is a logged **no-op** - a record with no
 ### Copies, and recipients a step worked out: `cc:`, `bcc:`, `@var:`
 
 Every notify block takes **`cc:`** and **`bcc:`** beside `to:`, in the forms `to:` takes - a literal, a
-field, a one-hop `relation.field` or `@config:KEY`. A value may be a **comma-separated list**, and every
+field, a relation path or `@config:KEY`. A value may be a **comma-separated list**, and every
 address in it receives the message; a `bcc:` address appears in no delivered header. The message is sent
 when **any** of `to`, `cc` and `bcc` resolves to an address, so `to:` may be left out - a block with only
 an archive `bcc:` still sends. When all three resolve to nothing, it is the logged no-op above. In a
@@ -209,7 +209,7 @@ The two travel as **one** message, `multipart/alternative` with the plain part f
 
 - **`body` stays required.** A text-only client, a preview pane and a search index read the plain part, so `html` without `body` fails Generate naming the missing key, and a blank `html` fails likewise.
 - **The markup is sent as written; every interpolated value is HTML-escaped** (`&`, `<`, `>`, `"`, `'`). A customer named `Smith & Sons <Ltd>` arrives in the HTML part as `Smith &amp; Sons &lt;Ltd&gt;` and in the plain part as written. The link placeholders are values too and are escaped the same way, which is what makes `href="{recordUrl}"` safe.
-- **Placeholders follow exactly the `body` rules**: the same field and one-hop `relation.field` paths, the `record.` scope inside a [fan-out](#one-message-per-related-row-foreach), `{escalation.<field>}` on an escalating schedule, and the same rejections for an unknown field or a multi-hop path.
+- **Placeholders follow exactly the `body` rules**: the same fields and relation paths, the `record.` scope inside a [fan-out](#one-message-per-related-row-foreach), `{escalation.<field>}` on an escalating schedule, and the same rejection of a path that does not resolve.
 - It works at all four call sites. A block without `html` generates exactly what it did before.
 
 ### One look for every mail: `mailLayouts:`
@@ -554,7 +554,7 @@ integrations:
 
 The generated handler then reads the record, loads each referenced relation once (the same one-hop mechanism a notification uses), builds the map in the authored key order and posts `Json.stringify(payload)` - so what the model says is exactly what goes on the wire.
 
-The value forms are the ones [`notify`](#the-notify-block-and-attach-sending-the-document-or-a-report) already resolves, deliberately borrowed rather than invented: a **literal**, a **direct field**, or a **one-hop `relation.field`** of a to-one relation. `@config:KEY` reads the configuration, as it does in `url`. The **context tokens** are a closed set of four:
+The value forms are the ones [`notify`](#the-notify-block-and-attach-sending-the-document-or-a-report) already resolves, deliberately borrowed rather than invented, except that a payload value walks one relation only: a **literal**, a **direct field**, or a **one-hop `relation.field`** of a to-one relation. `@config:KEY` reads the configuration, as it does in `url`. The **context tokens** are a closed set of four:
 
 | token | resolves to |
 | --- | --- |
@@ -567,7 +567,7 @@ The cap is the point: three value forms and four tokens express a frozen contrac
 
 - **Interpolated text.** `"Order {id} placed"` is rejected - a payload value is one whole value, not a template.
 - **A nested object or list.** Same reason.
-- **A multi-hop path.** `customer.country.name` is rejected, exactly as in a notify recipient.
+- **A multi-hop path.** `customer.country.name` is rejected: unlike a notify recipient, a payload value walks one relation only.
 - **An unknown context token.** `{today}` fails the parse rather than shipping an empty value.
 - **A payload on a method with no body.** GET and DELETE send nothing, so a payload there would be built and discarded.
 
@@ -1128,7 +1128,7 @@ The event-then-action glue above, plus the data-flow glue documented in the
 | --- | --- |
 | Lifecycle triggers (process start, `when` guard, business key + timestamp strategy) | implemented |
 | Decision / form resolvers (`relation.field` at a gateway or on a task form, local or **cross-model**) | implemented |
-| Notifications (email; literal / field / one-hop relation; `when`) | implemented |
+| Notifications (email; literal / field / relation path; `when`) | implemented |
 | Send a document by e-mail (a notify block with `attach: print`, on a process step / transition / schedule) | implemented |
 | Mail a **report** render, scoped to its recipient (`attach: { report, bind }` - the customer statement) | implemented |
 | Schedules (cron to typed-`Criteria` query; per-row `notify` or `generate`) | implemented |
