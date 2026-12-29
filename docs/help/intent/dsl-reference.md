@@ -72,7 +72,7 @@ complete worked example.
 | [`inbound`](#inbound-arrivals-from-outside) | records arriving from outside: a webhook, a queue/topic message, a dropped file |
 | [`imports`](#imports-a-file-uploaded-into-rows) | an uploaded file (CSV with locale rules, MT940, camt.053) read into rows, with a duplicate key, an import ledger and a post-import hook |
 | [`outbound`](#outbound-departures-to-another-system) | a record emitted on a queue or a topic when an event fires |
-| [`exports`](/help/intent/glue#exports-a-file-in-an-exacting-format-over-a-query) | a fixed-width, delimited or XML file over an entity or a report, every run recorded on a ledger |
+| [`exports`](/help/intent/glue#exports-a-file-in-an-exacting-format-over-a-query) | a fixed-width, delimited or XML file over an entity or a report, every run recorded on a ledger; a delimited field may quote on its own (`quote: true\|false`) and `endOfFile:` ends the file in a marker such as CTRL+Z |
 | [`permissions`](#permissions-roles-and-access-gates) | roles, and the access gates the generated app enforces |
 | [`tools`](#tools-what-the-application-offers-to-assistants) | the tools the application offers to an AI assistant at its Model Context Protocol endpoint: a read, a search, a report, a hand-written endpoint or a proposed change, each with a description for the model |
 | [`tools[].create` / `update` / `action`](#create-update-action-tools-that-propose-a-change) | a tool that proposes a new record, new values for a record or a transition: the change waits as a proposal until its person confirms it in the application |

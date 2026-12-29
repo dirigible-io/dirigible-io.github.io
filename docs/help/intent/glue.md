@@ -864,6 +864,8 @@ never a row.
 | `width`, `align: left\|right`, `pad`, `truncate` | `fixedWidth` | every field needs a width; `truncate: true` cuts a longer value instead of failing |
 | `lineEnding: crlf\|lf` | `fixedWidth`, `delimited` | CRLF by default |
 | `delimiter`, `quote`, `quoting: minimal\|all` | `delimited` | `,` and `"` by default; an empty `quote` quotes nothing |
+| field `quote: true\|false` | `delimited` | overrides `quoting:` for that field: `true` quotes every present value, `false` only one holding the delimiter, the quote or a line break - text in quotes and numbers bare in one record. A quote inside a value is doubled |
+| `endOfFile` | `fixedWidth`, `delimited` | text written once after the last record's line ending, unquoted and with no line ending of its own, also in a file with no record - `endOfFile: "\x1A"` is the CTRL+Z an authority's text file ends with. It must be writable in `encoding:` |
 | `root`, record `element`, field `name`, `attribute: true` | `xml` | the document element, each record's element, each field's element or attribute |
 | `scale`, `decimalSeparator` | any | a decimal rounded half-up; an empty separator writes an implied point |
 | `pattern` | any | a date in a `DateTimeFormatter` pattern |
