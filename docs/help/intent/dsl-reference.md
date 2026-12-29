@@ -852,6 +852,51 @@ Removing the assignment later does not revisit the lines already stored - the ru
 being made. Make the referencing relation `required: true` when a line must name a project at all.
 :::
 
+## checks: kind: notExists - a status move refused while matching rows exist
+
+The inverse of `exists`: the move into the `status:` gate is refused while a row of another entity
+matches. A month is not closed while a draft journal entry is dated inside it; a deal is not marked
+lost while one of its quotations is accepted.
+
+```yaml
+entities:
+  - name: FiscalPeriod
+    checks:
+      - { kind: notExists, entity: JournalEntry, where: ["Status == DRAFT", "date >= fromDate", "date <= toDate"],
+          status: CLOSED, message: "{count} draft entries are dated in this period" }
+```
+
+`status:` is required. `match:` works as on `exists`; a target's to-one to THIS record matches the
+record's `id` (`match: { Opportunity: id }`). `where:` filters the target's rows:
+`<property> <op> <value or path on this record>` (`== != >= <= > <`), `== null` / `!= null`, or
+`<property> in [a, b]`. `{count}` in the message is the number of matching rows. `model:` may name a
+model this one does not `uses:` (the quotation model uses the opportunity model, so it cannot be
+used back): its rows are then counted by model and entity name at runtime, and a model that is not
+deployed counts zero. The generated repository locks the record before it counts, so a matching row
+created at the same moment is either counted or lands after the move.
+
+**`having:` - refused while an aggregate of the matching rows holds.** "A store with stock on hand
+is not closed" is not "no stock movement exists": every store that ever received goods has
+movements. It is "their signed sum is not zero":
+
+```yaml
+entities:
+  - name: Store
+    checks:
+      # the inventory model uses the stores model, so it is named by model and summed by name
+      - { kind: notExists, model: inventory, entity: StockMovement, match: { Store: id },
+          having: ["sum(quantity) != 0"], status: CLOSED,
+          message: "The store still holds stock - move or adjust it out before closing" }
+```
+
+Each term is `count(*)` or `sum(<number field of the target>)` compared with a number; a list means
+every term must hold. The rows `match:` and `where:` select are one group: the move is refused while
+at least one of them exists and every term holds, so a store with no movements closes. The database
+computes the count and the sums in one statement (`JavaRepository.totals`, or `totalsOf` for a model
+this one does not use), never loading the rows. Refused when the model is generated: `having` on
+another kind, an empty list, a term that does not read, an aggregate other than `count(*)` /
+`sum(<field>)`, and, on a target of this model, a summed name that is not a number field.
+
 ## checks: severity: warn - warn and confirm instead of refuse
 
 Every check kind above refuses the write. Some rules are not refusals: a second customer with the
